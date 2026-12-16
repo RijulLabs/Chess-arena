@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#101820" />
-  <meta name="description" content="Chess Arena — play chess, challenge a friend, and sharpen your game." />
+  <meta name="description" content="Chess Arena — play chess, train with AI coaches, and review every move." />
   <title>Chess Arena</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=2" />
+  <link rel="stylesheet" href="styles.css?v=3" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -33,28 +33,61 @@
     <main>
       <section id="play-view" class="view active-view">
         <div class="page-heading">
-          <div><p class="eyebrow">YOUR NEXT MOVE STARTS HERE</p><h1>Enter the <span>arena.</span></h1><p class="muted">Play a quick match, challenge a friend, or practise your game.</p></div>
+          <div>
+            <p class="eyebrow">YOUR NEXT MOVE STARTS HERE</p>
+            <h1>Enter the <span>arena.</span></h1>
+            <p class="muted">Play against multi-level AI coaches, challenge a friend, or run a deep game review.</p>
+          </div>
           <div class="online-pill"><i></i> Chess Arena is ready</div>
         </div>
 
         <div class="play-layout">
           <section class="board-panel panel">
-            <div class="player-strip">
-              <div class="avatar" id="opponent-avatar">♟</div>
-              <div class="player-meta"><strong id="opponent-name">Opponent</strong><small id="opponent-sub">Ready to play</small></div>
-              <div class="clock" id="black-clock">10:00</div>
-            </div>
-            <div class="board-wrap">
-              <div id="chessboard" class="chessboard" role="grid" aria-label="Chess board"></div>
-              <div id="promotion-modal" class="promotion-modal hidden">
-                <div class="promotion-card"><h3>Promote your pawn</h3><div id="promotion-options" class="promotion-options"></div></div>
+            <!-- Live Coach Banner -->
+            <div id="coach-banner" class="coach-banner">
+              <div class="coach-avatar-badge" id="coach-banner-avatar">🎓</div>
+              <div class="coach-bubble">
+                <div class="coach-bubble-header">
+                  <strong id="coach-banner-name">Coach Elena · 1200 Elo</strong>
+                  <span id="coach-move-tag" class="coach-tag hidden">Best ★</span>
+                </div>
+                <p id="coach-speech">I'll watch your moves and point out tactics, hanging pieces, and better plans as we play.</p>
+                <div id="coach-live-actions" class="coach-live-actions">
+                  <button id="coach-hint-btn" type="button" class="tool-button">💡 Show hint</button>
+                  <button id="coach-retry-btn" type="button" class="tool-button hidden">↺ Retry last move</button>
+                </div>
               </div>
             </div>
+
+            <div class="player-strip">
+              <div class="avatar" id="opponent-avatar">♟</div>
+              <div class="player-meta">
+                <strong id="opponent-name">Coach Elena (1200)</strong>
+                <small id="opponent-sub">Intermediate Tactician</small>
+              </div>
+              <div class="clock" id="black-clock">10:00</div>
+            </div>
+
+            <div class="board-wrap">
+              <div id="chessboard" class="chessboard" role="grid" aria-label="Chess board"></div>
+              <svg id="board-overlay" class="board-overlay" viewBox="0 0 800 800" aria-hidden="true"></svg>
+              <div id="promotion-modal" class="promotion-modal hidden">
+                <div class="promotion-card">
+                  <h3>Promote your pawn</h3>
+                  <div id="promotion-options" class="promotion-options"></div>
+                </div>
+              </div>
+            </div>
+
             <div class="player-strip bottom-player">
               <div class="avatar avatar-you">♙</div>
-              <div class="player-meta"><strong id="player-name">You</strong><small id="player-sub">White pieces</small></div>
+              <div class="player-meta">
+                <strong id="player-name">You</strong>
+                <small id="player-sub">White pieces</small>
+              </div>
               <div class="clock active-clock" id="white-clock">10:00</div>
             </div>
+
             <div class="board-tools">
               <button id="flip-board" class="tool-button">⇅ Flip board</button>
               <button id="undo-move" class="tool-button">↶ Undo</button>
@@ -65,32 +98,127 @@
 
           <aside class="side-column">
             <section class="panel game-panel">
-              <div class="panel-heading"><div><p class="eyebrow">GAME MODE</p><h2>Choose your match</h2></div><span class="mode-icon">♜</span></div>
-              <div class="mode-grid">
-                <button class="mode-card selected" data-mode="computer"><span class="mode-emoji">🤖</span><strong>Play computer</strong><small>Challenge the AI</small></button>
-                <button class="mode-card" data-mode="local"><span class="mode-emoji">👥</span><strong>Local 2-player</strong><small>Same device</small></button>
-                <button class="mode-card" data-mode="online"><span class="mode-emoji">🌐</span><strong>Play online</strong><small>Room with a friend</small></button>
+              <div class="panel-heading">
+                <div><p class="eyebrow">GAME MODE</p><h2>Choose your match</h2></div>
+                <span class="mode-icon">♜</span>
               </div>
+              <div class="mode-grid">
+                <button class="mode-card selected" data-mode="coach"><span class="mode-emoji">🎓</span><strong>Play Coach</strong><small>Guided + hints</small></button>
+                <button class="mode-card" data-mode="computer"><span class="mode-emoji">🤖</span><strong>Play Bot</strong><small>Pure match</small></button>
+                <button class="mode-card" data-mode="local"><span class="mode-emoji">👥</span><strong>Local 2P</strong><small>Same device</small></button>
+                <button class="mode-card" data-mode="online"><span class="mode-emoji">🌐</span><strong>Online</strong><small>Friend room</small></button>
+              </div>
+
+              <!-- Multi-Level Coach Selector -->
+              <div id="coach-selector-box" class="coach-selector-box">
+                <div class="panel-subhead">
+                  <strong>Select Coach / Bot Rating</strong>
+                  <span id="selected-coach-elo" class="elo-pill">1200 Elo</span>
+                </div>
+                <div id="coach-roster" class="coach-roster">
+                  <button type="button" class="coach-option" data-coach="maya">
+                    <span class="c-icon">🌱</span>
+                    <div><strong>Maya</strong><small>400 · Beginner</small></div>
+                  </button>
+                  <button type="button" class="coach-option" data-coach="leo">
+                    <span class="c-icon">⚡</span>
+                    <div><strong>Leo</strong><small>800 · Casual</small></div>
+                  </button>
+                  <button type="button" class="coach-option selected" data-coach="elena">
+                    <span class="c-icon">🎯</span>
+                    <div><strong>Elena</strong><small>1200 · Club</small></div>
+                  </button>
+                  <button type="button" class="coach-option" data-coach="viktor">
+                    <span class="c-icon">🛡️</span>
+                    <div><strong>Viktor</strong><small>1600 · Advanced</small></div>
+                  </button>
+                  <button type="button" class="coach-option" data-coach="aria">
+                    <span class="c-icon">👑</span>
+                    <div><strong>Aria</strong><small>2200+ · Master</small></div>
+                  </button>
+                </div>
+              </div>
+
               <div id="online-controls" class="online-controls hidden">
                 <label for="room-code">Room code</label>
                 <div class="room-row"><input id="room-code" maxlength="8" placeholder="e.g. A7K9Q2" /><button id="join-room" class="button button-primary">Join</button></div>
                 <button id="create-room" class="button button-outline full-width">Create a room</button>
                 <p id="room-status" class="tiny muted">Create a room and share its code with a friend.</p>
               </div>
-              <div class="setting-row"><div><strong>Time control</strong><small>Minutes per player</small></div><select id="time-control"><option value="3">3 min</option><option value="5">5 min</option><option value="10" selected>10 min</option><option value="15">15 min</option></select></div>
+
+              <div class="setting-row">
+                <div><strong>Time control</strong><small>Minutes per player</small></div>
+                <select id="time-control">
+                  <option value="3">3 min</option>
+                  <option value="5">5 min</option>
+                  <option value="10" selected>10 min</option>
+                  <option value="15">15 min</option>
+                </select>
+              </div>
+
               <button id="start-game" class="button button-primary full-width">Start new game <span>→</span></button>
               <p id="game-status" class="status-message" aria-live="polite">Your turn. Make a move.</p>
             </section>
 
             <section class="panel moves-panel">
-              <div class="panel-heading"><div><p class="eyebrow">LIVE GAME</p><h2>Move history</h2></div><span class="move-count" id="move-count">0 moves</span></div>
+              <div class="panel-heading">
+                <div><p class="eyebrow">LIVE GAME</p><h2>Move history</h2></div>
+                <span class="move-count" id="move-count">0 moves</span>
+              </div>
               <div id="move-list" class="move-list"><div class="empty-moves">Your moves will appear here.</div></div>
-              <div class="game-actions"><button id="offer-draw" class="tool-button">Offer draw</button><button id="copy-pgn" class="tool-button">Copy PGN</button></div>
-              <div class="review-launch"><button id="review-game" class="button button-outline full-width">♟ Review this game</button><p class="tiny muted">Stockfish checks each position and grades your moves.</p></div>
-              <section id="review-panel" class="review-panel hidden"><div class="panel-heading"><div><p class="eyebrow">STOCKFISH ANALYSIS</p><h2>Game review</h2></div><span id="review-progress" class="tiny muted">Ready</span></div><div id="review-summary" class="review-summary">Finish a game or review the moves played so far.</div><div id="review-results" class="review-results"></div></section>
+              <div class="game-actions">
+                <button id="offer-draw" class="tool-button">Offer draw</button>
+                <button id="copy-pgn" class="tool-button">Copy PGN</button>
+              </div>
+
+              <div class="review-launch">
+                <button id="review-game" class="button button-outline full-width">♟ Game Review</button>
+                <p class="tiny muted">Accuracy score, eval graph, Brilliant/Blunder badges &amp; move replay.</p>
+              </div>
+
+              <!-- Chess.com-style Game Review Panel -->
+              <section id="review-panel" class="review-panel hidden">
+                <div class="panel-heading">
+                  <div><p class="eyebrow">GAME REPORT</p><h2>Game review</h2></div>
+                  <span id="review-progress" class="tiny muted">Ready</span>
+                </div>
+
+                <!-- Accuracy Comparison Cards -->
+                <div id="review-accuracy-bar" class="accuracy-grid hidden">
+                  <div class="acc-box white-acc">
+                    <small>WHITE ACCURACY</small>
+                    <strong id="white-accuracy">—%</strong>
+                  </div>
+                  <div class="acc-box black-acc">
+                    <small>BLACK ACCURACY</small>
+                    <strong id="black-accuracy">—%</strong>
+                  </div>
+                </div>
+
+                <!-- Interactive Eval Chart -->
+                <div id="eval-graph-wrap" class="eval-graph-wrap hidden">
+                  <canvas id="eval-chart" width="360" height="76"></canvas>
+                </div>
+
+                <!-- Classification Breakdown -->
+                <div id="review-badges-summary" class="review-badges-summary hidden"></div>
+
+                <!-- Review Navigation & Retry Controls -->
+                <div id="review-nav-controls" class="review-nav-controls hidden">
+                  <button id="rev-prev" type="button" class="tool-button" title="Previous move">◀</button>
+                  <button id="rev-next" type="button" class="tool-button" title="Next move">▶</button>
+                  <button id="rev-key-moment" type="button" class="tool-button">★ Next Key Move</button>
+                  <button id="rev-retry-pos" type="button" class="tool-button">↺ Retry Position</button>
+                  <button id="rev-exit" type="button" class="tool-button danger-text">✕ Exit</button>
+                </div>
+
+                <div id="review-summary" class="review-summary">Finish a game or review the moves played so far.</div>
+                <div id="review-results" class="review-results"></div>
+              </section>
             </section>
           </aside>
         </div>
+
         <section class="stats-row">
           <div class="stat-card"><span class="stat-icon">♛</span><div><strong id="stat-games">0</strong><small>Games played</small></div></div>
           <div class="stat-card"><span class="stat-icon">🏆</span><div><strong id="stat-wins">0</strong><small>Wins</small></div></div>
@@ -115,7 +243,7 @@
           <section class="panel settings-card"><p class="eyebrow">BOARD APPEARANCE</p><h2>Board theme</h2><p class="muted settings-help">Choose the colours used on the chessboard.</p>
             <div class="theme-grid">
               <button class="theme-option" data-theme="classic" aria-pressed="false"><span class="theme-preview classic-preview"><i></i><i></i><i></i><i></i></span><strong>Classic</strong><small>Black &amp; white</small></button>
-              <button class="theme-option" data-theme="wood" aria-pressed="false"><span class="theme-preview wood-preview"><i></i><i></i><i></i><i></i></span><strong>Wood</strong><small>Current warm style</small></button>
+              <button class="theme-option" data-theme="wood" aria-pressed="false"><span class="theme-preview wood-preview"><i></i><i></i><i></i><i></i></span><strong>Wood</strong><small>Warm wood tones</small></button>
               <button class="theme-option" data-theme="green" aria-pressed="false"><span class="theme-preview green-preview"><i></i><i></i><i></i><i></i></span><strong>Green</strong><small>Traditional</small></button>
               <button class="theme-option" data-theme="blue" aria-pressed="false"><span class="theme-preview blue-preview"><i></i><i></i><i></i><i></i></span><strong>Blue</strong><small>Cool tones</small></button>
               <button class="theme-option" data-theme="purple" aria-pressed="false"><span class="theme-preview purple-preview"><i></i><i></i><i></i><i></i></span><strong>Purple</strong><small>Violet tones</small></button>
@@ -126,9 +254,12 @@
             <label class="preference-row"><span><strong>Show last move</strong><small>Highlight the previous move on the board.</small></span><input id="setting-lastmove" type="checkbox" checked></label>
             <label class="preference-row"><span><strong>Board coordinates</strong><small>Show file and rank labels around the board.</small></span><input id="setting-coordinates" type="checkbox" checked></label>
             <label class="preference-row"><span><strong>Confirm before resigning</strong><small>Prevent accidental resignations.</small></span><input id="setting-confirm-resign" type="checkbox" checked></label>
+            <label class="preference-row"><span><strong>Confirm before starting a new game</strong><small>Warn before replacing an unfinished game.</small></span><input id="setting-confirm-newgame" type="checkbox" checked></label>
+            <label class="preference-row"><span><strong>Move sound effects</strong><small>Play a quiet sound when a move is made.</small></span><input id="setting-sound" type="checkbox" checked></label>
+            <label class="preference-row"><span><strong>Highlight king in check</strong><small>Make the checked king easier to spot.</small></span><input id="setting-highlight-check" type="checkbox" checked></label>
             <div class="setting-actions"><button id="reset-settings" class="button button-outline">Restore defaults</button><span id="settings-saved" class="tiny muted" aria-live="polite">Settings saved automatically</span></div>
           </section>
-          <section class="panel settings-card"><p class="eyebrow">ACCESSIBILITY</p><h2>Display</h2><label class="preference-row"><span><strong>Reduce animations</strong><small>Use simpler transitions throughout the site.</small></span><input id="setting-reduced-motion" type="checkbox"></label><p class="tiny muted">Your preferences are stored locally in this browser. They do not change other players’ settings.</p></section>
+          <section class="panel settings-card"><p class="eyebrow">ACCESSIBILITY</p><h2>Display</h2><label class="preference-row"><span><strong>Reduce animations</strong><small>Use simpler transitions throughout the site.</small></span><input id="setting-reduced-motion" type="checkbox"></label><p class="tiny muted">Your preferences are saved on this device. Sound may require one click before your browser allows playback.</p></section>
         </div>
       </section>
 
@@ -140,76 +271,79 @@
         </div>
       </section>
     </main>
+
     <footer>
-  <span>♞ CHESS ARENA</span>
-  <span>Think ahead. Play fair. Have fun.</span>
-  <span>Publisher: Rijul Bimali</span>
-  <span>Contact: <a href="mailto:bimalirijul@gmail.com">bimalirijul@gmail.com</a></span>
-  <span id="connection-state">Local mode</span>
-</footer>
+      <span>♞ CHESS ARENA</span>
+      <span>Think ahead. Play fair. Have fun.</span>
+      <span>Publisher: Rijul Bimali</span>
+      <span>Contact: <a href="mailto:bimalirijul@gmail.com">bimalirijul@gmail.com</a></span>
+      <span id="connection-state">Local mode</span>
+    </footer>
   </div>
 
   <div id="auth-modal" class="modal hidden">
     <div class="modal-card">
       <button class="modal-close" id="auth-close" aria-label="Close">×</button>
       <p class="eyebrow">WELCOME TO THE ARENA</p><h2 id="auth-title">Sign in</h2><p class="muted" id="auth-description">Sign in to use your player account.</p>
-      <form id="auth-form"><label>Email</label><input id="auth-email" type="email" autocomplete="email" required placeholder="you@example.com"><label>Password</label>
-<div class="password-field">
-  <input id="auth-password" type="password" minlength="6" autocomplete="current-password" required placeholder="At least 6 characters">
-  <button class="password-toggle" type="button" data-toggle-password="auth-password">Show</button>
-</div><label id="username-label" class="hidden">Username</label><input id="auth-username" class="hidden" maxlength="20" placeholder="Choose a username"><button id="auth-submit" class="button button-primary full-width" type="submit">Sign in</button></form>
-      <p id="auth-message" class="status-message"></p><div class="auth-links">
-  <button id="auth-switch" class="text-button">Create an account</button>
-  <button id="forgot-password" class="text-button" type="button">Forgot password?</button>
-</div>
-<div id="recovery-panel" class="hidden">
-  <p class="muted">Enter your email. We'll send you a 7-digit recovery code.</p>
-
-  <input id="recovery-email" type="email" autocomplete="email" placeholder="Your account email">
-
-  <button id="send-recovery-code" class="button button-primary full-width" type="button">
-    Send code
-  </button>
-
-  <div id="recovery-code-step" class="recovery-step hidden">
-    <label for="recovery-code">Verification code</label>
-    <input id="recovery-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="7-digit code">
-
-    <button id="verify-recovery-code" class="button button-primary full-width" type="button">
-      Verify code
-    </button>
-  </div>
-
-  <div id="recovery-password-step" class="recovery-step hidden">
-    <p class="muted">Code verified! Choose your new password.</p>
-
-    <label for="recovery-new-password">New password</label>
-    <div class="password-field">
-      <input id="recovery-new-password" type="password" minlength="6" autocomplete="new-password" placeholder="At least 6 characters">
-      <button class="password-toggle" type="button" data-toggle-password="recovery-new-password">Show</button>
-    </div>
-
-    <label for="recovery-confirm-password">Confirm new password</label>
-    <div class="password-field">
-      <input id="recovery-confirm-password" type="password" minlength="6" autocomplete="new-password" placeholder="Enter it again">
-      <button class="password-toggle" type="button" data-toggle-password="recovery-confirm-password">Show</button>
-    </div>
-
-    <button id="save-new-password" class="button button-primary full-width" type="button">
-      Save new password
-    </button>
-  </div>
-</div>
-</div>
+      <form id="auth-form">
+        <label>Email</label><input id="auth-email" type="email" autocomplete="email" required placeholder="you@example.com">
+        <label>Password</label>
+        <div class="password-field">
+          <input id="auth-password" type="password" minlength="6" autocomplete="current-password" required placeholder="At least 6 characters">
+          <button class="password-toggle" type="button" data-toggle-password="auth-password">Show</button>
+        </div>
+        <label id="username-label" class="hidden">Username</label>
+        <input id="auth-username" class="hidden" maxlength="20" placeholder="Choose a username">
+        <button id="auth-submit" class="button button-primary full-width" type="submit">Sign in</button>
+      </form>
+      <p id="auth-message" class="status-message"></p>
+      <div class="auth-links">
+        <button id="auth-switch" class="text-button">Create an account</button>
+        <button id="forgot-password" class="text-button" type="button">Forgot password?</button>
+      </div>
+      <div id="recovery-panel" class="hidden">
+        <p class="muted">Enter your email. We'll send you a 7-digit recovery code.</p>
+        <input id="recovery-email" type="email" autocomplete="email" placeholder="Your account email">
+        <button id="send-recovery-code" class="button button-primary full-width" type="button">Send code</button>
+        <div id="recovery-code-step" class="recovery-step hidden">
+          <label for="recovery-code">Verification code</label>
+          <input id="recovery-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="7-digit code">
+          <button id="verify-recovery-code" class="button button-primary full-width" type="button">Verify code</button>
+        </div>
+        <div id="recovery-password-step" class="recovery-step hidden">
+          <p class="muted">Code verified! Choose your new password.</p>
+          <label for="recovery-new-password">New password</label>
+          <div class="password-field">
+            <input id="recovery-new-password" type="password" minlength="6" autocomplete="new-password" placeholder="At least 6 characters">
+            <button class="password-toggle" type="button" data-toggle-password="recovery-new-password">Show</button>
+          </div>
+          <label for="recovery-confirm-password">Confirm new password</label>
+          <div class="password-field">
+            <input id="recovery-confirm-password" type="password" minlength="6" autocomplete="new-password" placeholder="Enter it again">
+            <button class="password-toggle" type="button" data-toggle-password="recovery-confirm-password">Show</button>
+          </div>
+          <button id="save-new-password" class="button button-primary full-width" type="button">Save new password</button>
+        </div>
+      </div>
     </div>
   </div>
-  <div id="result-modal" class="modal hidden"><div class="modal-card result-card"><div class="result-icon">♛</div><p class="eyebrow">GAME COMPLETE</p><h2 id="result-title">Game over</h2><p id="result-description" class="muted"></p><button id="result-new-game" class="button button-primary full-width">Play again</button></div></div>
+
+  <div id="result-modal" class="modal hidden">
+    <div class="modal-card result-card">
+      <div class="result-icon">♛</div>
+      <p class="eyebrow">GAME COMPLETE</p>
+      <h2 id="result-title">Game over</h2>
+      <p id="result-description" class="muted"></p>
+      <button id="result-review-game" class="button button-primary full-width" type="button">♟ Game Review</button>
+      <button id="result-new-game" class="button button-outline full-width" style="margin-top:9px">Play again</button>
+    </div>
+  </div>
   <div id="toast" class="toast" role="status"></div>
+
   <script src="supabase-config.js"></script>
   <script>
-  window.STOCKFISH_ENGINE_PATH = "./stockfish/stockfish-nnue-16-single.js";
-</script>
-<script src="app.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/stockfish@16.0.0/src/stockfish.js"></script>
+    window.STOCKFISH_ENGINE_PATH = "./stockfish/stockfish-nnue-16-single.js";
+  </script>
+  <script src="app.js"></script>
 </body>
 </html>

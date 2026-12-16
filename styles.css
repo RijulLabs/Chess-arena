@@ -678,3 +678,289 @@ footer a {
 body[data-board-theme="classic"]{--light-square:#f4f4f0;--dark-square:#333b43}body[data-board-theme="wood"]{--light-square:#f0dfbd;--dark-square:#896747}body[data-board-theme="green"]{--light-square:#eeeed2;--dark-square:#769656}body[data-board-theme="blue"]{--light-square:#e2edf5;--dark-square:#6489ad}body[data-board-theme="purple"]{--light-square:#eee5f5;--dark-square:#8870a8}
 /* Theme variables always control the rendered board, including the legacy wood gradients. */
 .square.light{background:var(--light-square)!important}.square.dark{background:var(--dark-square)!important}.square.last-move{box-shadow:inset 0 0 0 999px #e2b85b55}.coord{z-index:1;color:#26313a;font-size:clamp(7px,1vw,10px)}
+
+/* Settings and review refinements */
+body[data-board-theme="classic"] .square.light{background:#f5f5f2!important}
+body[data-board-theme="classic"] .square.dark{background:#343b43!important}
+.review-move{grid-template-columns:36px 1fr auto;row-gap:3px}
+.review-best-move{grid-column:2/4;color:var(--muted);font-size:10px}
+.preference-row input{cursor:pointer}
+.theme-option:focus-visible,.preference-row input:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+@media(max-width:420px){.theme-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.review-move{grid-template-columns:30px 1fr;}.review-grade{grid-column:2}.review-best-move{grid-column:2}}
+/* =========================================================
+   COACH SYSTEM, SVG OVERLAY & CHESS.COM-STYLE GAME REVIEW
+========================================================= */
+
+.mode-grid {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+/* Coach Speech Banner above board */
+.coach-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  padding: 13px 15px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #1f2b38, #141c25);
+  border: 1px solid rgba(226, 184, 91, 0.35);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+
+.coach-avatar-badge {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  background: linear-gradient(135deg, #f6d995, #bd8733);
+  color: #1c150a;
+  box-shadow: 0 4px 12px rgba(226, 184, 91, 0.25);
+}
+
+.coach-bubble {
+  flex: 1;
+  min-width: 0;
+}
+
+.coach-bubble-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.coach-bubble-header strong {
+  font-size: 13px;
+  color: #f5d58f;
+}
+
+.coach-bubble p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.coach-live-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 9px;
+}
+
+.coach-live-actions .tool-button {
+  padding: 6px 10px;
+  font-size: 11px;
+}
+
+.coach-tag {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: #2b3945;
+  color: #fff;
+}
+
+/* Coach Selector */
+.coach-selector-box {
+  margin-top: 14px;
+  padding: 13px;
+  border-radius: 12px;
+  background: #111922;
+  border: 1px solid var(--line);
+}
+
+.panel-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+
+.elo-pill {
+  font-size: 11px;
+  font-weight: 800;
+  color: #1b1408;
+  background: #e2b85b;
+  padding: 2px 8px;
+  border-radius: 99px;
+}
+
+.coach-roster {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+}
+
+.coach-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: #18232f;
+  color: var(--text);
+  text-align: left;
+  transition: 0.15s ease;
+}
+
+.coach-option:hover {
+  border-color: #e2b85b88;
+}
+
+.coach-option.selected {
+  border-color: #e2b85b;
+  background: rgba(226, 184, 91, 0.14);
+}
+
+.coach-option .c-icon {
+  font-size: 18px;
+}
+
+.coach-option div {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.coach-option strong {
+  font-size: 12px;
+}
+
+.coach-option small {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+/* SVG Board Overlay for Arrows & Move Badges */
+.board-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* Accuracy Cards & Eval Chart */
+.accuracy-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+  margin-bottom: 11px;
+}
+
+.acc-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.acc-box.white-acc {
+  background: #eef0d514;
+}
+
+.acc-box.black-acc {
+  background: #0d131a;
+}
+
+.acc-box small {
+  font-size: 9px;
+  letter-spacing: 1px;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.acc-box strong {
+  font: 700 22px 'Space Grotesk', sans-serif;
+  color: #f5d58f;
+}
+
+.eval-graph-wrap {
+  background: #0e151d;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 6px;
+  margin-bottom: 10px;
+}
+
+#eval-chart {
+  width: 100%;
+  height: 76px;
+  display: block;
+  cursor: pointer;
+}
+
+.review-badges-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
+.summary-pill {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: #111922;
+  border: 1px solid #ffffff14;
+}
+
+.review-nav-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.review-nav-controls .tool-button {
+  padding: 7px 9px;
+  font-size: 11px;
+}
+
+.review-move {
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: 0.14s ease;
+}
+
+.review-move:hover {
+  border-color: #ffffff26;
+}
+
+.review-move.active-review-move {
+  border-color: #e2b85b;
+  background: #22303f;
+}
+
+.move-row {
+  display: grid;
+  grid-template-columns: 32px 1fr 1fr;
+  padding: 7px 9px;
+  border-bottom: 1px solid #ffffff0a;
+  font-size: 12px;
+}
+
+/* Chess.com Classification Colors */
+.cls-brilliant { color: #26c2a3 !important; }
+.cls-great     { color: #5c8bb0 !important; }
+.cls-best      { color: #96bc4b !important; }
+.cls-excellent { color: #96bc4b !important; }
+.cls-good      { color: #95af8a !important; }
+.cls-book      { color: #a88865 !important; }
+.cls-inaccuracy{ color: #f7c631 !important; }
+.cls-mistake   { color: #e58f2a !important; }
+.cls-miss      { color: #ff7769 !important; }
+.cls-blunder   { color: #ca3431 !important; }
