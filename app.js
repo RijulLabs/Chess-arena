@@ -433,7 +433,6 @@
 
   function runEngineQuery({ fen, depth, multiPV, skill = 20, limitElo = null, moveTimeMs = null, onDone }) {
     if (!stockfishWorker || !stockfishReady) return;
-    if (engineTask) return;
     engineTask = { fen, lines: {}, onDone };
 
     stockfishWorker.postMessage("stop");
