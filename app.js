@@ -75,7 +75,8 @@
 
   let mode = "coach"; // "coach" | "computer" | "local" | "online"
   let activeCoachKey = "elena";
-  let engineColor = "b"; // In Computer mode, Stockfish can play White or Black.
+  let engineColor = "b"; // Stockfish side in Computer and Live Assistant modes.
+  let assistantSuggestedMove = null;
   let engineGeneration = 0;
   let flipped = false;
   let selected = null;
@@ -474,11 +475,11 @@
   }
 
   function requestBotOrCoachMove() {
-    if (gameOver || (mode !== "coach" && mode !== "computer")) {
+    if (gameOver || (mode !== "coach" && mode !== "computer" && mode !== "assistant")) {
       computerBusy = false;
       return;
     }
-    const engineTurn = mode === "computer" ? game.turn() === engineColor : game.turn() === "b";
+    const engineTurn = (mode === "computer" || mode === "assistant") ? game.turn() === engineColor : game.turn() === "b";
     if (!engineTurn) {
       computerBusy = false;
       return;
@@ -498,10 +499,10 @@
       return;
     }
 
-    const isFullStrength = mode === "computer";
+    const isFullStrength = mode === "computer" || mode === "assistant";
     const engineRemainingSeconds = engineColor === "w" ? whiteTime : blackTime;
-    // Spend a little more time in longer controls, while preserving time for later moves.
-    const engineMoveTimeMs = Math.max(250, Math.min(5000,
+    // Live Assistant prioritises a fast first answer; regular Bot mode budgets from its clock.
+    const engineMoveTimeMs = mode === "assistant" ? 800 : Math.max(250, Math.min(5000,
       Math.floor(engineRemainingSeconds * 1000 * 0.004 + clockIncrement * 700)
     ));
     runEngineQuery({
@@ -545,6 +546,17 @@
         const to = chosen.slice(2, 4);
         const promotion = chosen[4] || "q";
         computerBusy = false;
+        if (mode === "assistant") {
+          assistantSuggestedMove = chosen;
+          const detail = game.moves({ verbose: true }).find(m => m.from === from && m.to === to && (m.promotion || "") === (chosen[4] || ""));
+          const notation = detail?.san || (from + "-" + to);
+          $("assistant-suggestion-text").textContent = notation + " · " + from + " → " + to + (chosen[4] ? " = " + chosen[4].toUpperCase() : "");
+          $("assistant-suggestion")?.classList.remove("hidden");
+          $("assistant-confirm-move")?.classList.remove("hidden");
+          drawBoardArrows([{ from, to, color: "#26c2a3" }]);
+          setStatus("Stockfish has a move ready. Play it on your friend's board, then confirm below.");
+          return;
+        }
         makeMove(from, to, promotion);
       }
     });
@@ -896,7 +908,7 @@
 
   function onSquareClick(square) {
     if (reviewModeActive) return;
-    if (gameOver || computerBusy || pendingPromotion || (mode === "computer" && game.turn() === engineColor) || (mode === "coach" && game.turn() === "b")) return;
+    if (gameOver || computerBusy || pendingPromotion || ((mode === "computer" || mode === "assistant") && game.turn() === engineColor) || (mode === "coach" && game.turn() === "b")) return;
 
     const piece = game.get(square);
 
@@ -942,6 +954,7 @@
   }
 
   function makeMove(from, to, promotion = "q") {
+    if (mode === "assistant" && game.turn() === engineColor && !assistantSuggestedMove) return;
     const beforeFen = game.fen();
     const movingColor = game.turn();
 
@@ -968,12 +981,17 @@
     const afterFen = game.fen();
     clearBoardOverlay();
     liveHintMove = null;
+    if (mode === "assistant") {
+      assistantSuggestedMove = null;
+      $("assistant-suggestion")?.classList.add("hidden");
+      $("assistant-confirm-move")?.classList.add("hidden");
+    }
     pendingPromotion = null;
     $("promotion-modal")?.classList.add("hidden");
     playMoveSound(move);
     selected = null;
     legalTargets = [];
-    if (!clockRunning) startClock();
+    if (mode !== "assistant" && !clockRunning) startClock();
     renderBoard();
     renderMoves();
     updatePlayerLabels();
@@ -998,10 +1016,10 @@
       return;
     }
 
-    if ((mode === "computer" && game.turn() === engineColor) || (mode === "coach" && game.turn() === "b")) {
+    if (((mode === "computer" || mode === "assistant") && game.turn() === engineColor) || (mode === "coach" && game.turn() === "b")) {
       computerBusy = true;
-      setStatus(mode === "computer" ? "Stockfish is calculating…" : `${COACHES[activeCoachKey].name} is thinking…`);
-      window.setTimeout(requestBotOrCoachMove, mode === "computer" ? 30 : 350);
+      setStatus(mode === "assistant" ? "Stockfish is calculating a reply…" : mode === "computer" ? "Stockfish is calculating…" : `${COACHES[activeCoachKey].name} is thinking…`);
+      window.setTimeout(requestBotOrCoachMove, mode === "computer" || mode === "assistant" ? 10 : 350);
     } else if (mode === "coach" && game.turn() === "w") {
       evaluatePlayerTurnForCoach();
     }
@@ -1009,11 +1027,15 @@
 
   function updatePlayerLabels() {
     const coach = COACHES[activeCoachKey];
-    const humanColor = mode === "computer" ? (engineColor === "w" ? "b" : "w") : "w";
-    if ($("player-name")) $("player-name").textContent = mode === "local" ? "White" : "You";
-    if ($("player-sub")) $("player-sub").textContent = mode === "computer" ? (humanColor === "w" ? "White pieces" : "Black pieces") : "White pieces";
+    const humanColor = (mode === "computer" || mode === "assistant") ? (engineColor === "w" ? "b" : "w") : "w";
+    if ($("player-name")) $("player-name").textContent = mode === "local" ? "White" : mode === "assistant" ? "You · enter friend moves" : "You";
+    if ($("player-sub")) $("player-sub").textContent = (mode === "computer" || mode === "assistant") ? (humanColor === "w" ? "White pieces" : "Black pieces") : "White pieces";
 
-    if (mode === "computer") {
+    if (mode === "assistant") {
+      if ($("opponent-avatar")) $("opponent-avatar").textContent = "♞";
+      if ($("opponent-name")) $("opponent-name").textContent = "Stockfish 16 · Live Assistant";
+      if ($("opponent-sub")) $("opponent-sub").textContent = (engineColor === "w" ? "White" : "Black") + " · suggests your replies";
+    } else if (mode === "computer") {
       if ($("opponent-avatar")) $("opponent-avatar").textContent = "♞";
       if ($("opponent-name")) $("opponent-name").textContent = "Stockfish 16 · Full strength";
       if ($("opponent-sub")) $("opponent-sub").textContent = engineColor === "w" ? "White pieces · moves first" : "Black pieces · replies after you";
@@ -1399,7 +1421,10 @@
     $("coach-retry-btn")?.classList.add("hidden");
     setStatus("Your turn. Make a move.");
     updateClocks();
-    flipped = mode === "computer" && engineColor === "w";
+    assistantSuggestedMove = null;
+    $("assistant-suggestion")?.classList.add("hidden");
+    $("assistant-confirm-move")?.classList.add("hidden");
+    flipped = (mode === "computer" || mode === "assistant") && engineColor === "w";
     updatePlayerLabels();
     updateCoachBanner(COACHES[activeCoachKey].intro);
     renderBoard();
@@ -1407,7 +1432,7 @@
 
     if (mode === "coach" && stockfishReady) {
       evaluatePlayerTurnForCoach();
-    } else if (mode === "computer" && engineColor === "w") {
+    } else if ((mode === "computer" || mode === "assistant") && engineColor === "w") {
       computerBusy = true;
       setStatus("Stockfish is making the opening move…");
       window.setTimeout(requestBotOrCoachMove, 80);
@@ -1420,7 +1445,8 @@
       card.classList.toggle("selected", card.dataset.mode === mode)
     );
     $("coach-selector-box")?.classList.toggle("hidden", mode !== "coach");
-    $("engine-color-box")?.classList.toggle("hidden", mode !== "computer");
+    $("engine-color-box")?.classList.toggle("hidden", mode !== "computer" && mode !== "assistant");
+    $("assistant-mode-help")?.classList.toggle("hidden", mode !== "assistant");
     $("online-controls")?.classList.toggle("hidden", mode !== "online");
 
     if (mode === "online") {
@@ -1430,6 +1456,8 @@
       setStatus(`Playing with ${COACHES[activeCoachKey].name} (${COACHES[activeCoachKey].elo} Elo).`);
     } else if (mode === "computer") {
       setStatus(`Stockfish 16 · Full strength · playing ${engineColor === "w" ? "White" : "Black"} · manages its clock.`);
+    } else if (mode === "assistant") {
+      setStatus("Live Assistant ready · enter your friend's moves; Stockfish will suggest replies.");
     } else {
       setStatus("Two players share this device.");
     }
@@ -1480,9 +1508,15 @@
         choice.classList.toggle("selected", active);
         choice.setAttribute("aria-pressed", String(active));
       });
-      if (mode === "computer") newGame();
+      if (mode === "computer" || mode === "assistant") newGame();
     })
   );
+
+  $("assistant-confirm-move")?.addEventListener("click", () => {
+    if (mode !== "assistant" || !assistantSuggestedMove || gameOver) return;
+    const move = assistantSuggestedMove;
+    makeMove(move.slice(0, 2), move.slice(2, 4), move[4] || "q");
+  });
 
   // Live Coach Hint & Retry Buttons
   $("coach-hint-btn")?.addEventListener("click", () => {
