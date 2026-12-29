@@ -1,0 +1,43 @@
+{
+  "name": "chess-arena-desktop",
+  "version": "1.0.0",
+  "description": "Chess Arena desktop app with local Stockfish position analysis",
+  "main": "desktop/main.cjs",
+  "author": "Rijul Bimali",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.rijullabs.chessarena",
+    "productName": "Chess Arena",
+    "asar": false,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "index.html",
+      "styles.css",
+      "app.js",
+      "supabase-config.js",
+      "stockfish/**/*",
+      "desktop/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": ["nsis"],
+      "artifactName": "Chess-Arena-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  }
+}
