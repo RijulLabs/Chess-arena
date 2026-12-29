@@ -502,7 +502,7 @@
     const isFullStrength = mode === "computer" || mode === "assistant";
     const engineRemainingSeconds = engineColor === "w" ? whiteTime : blackTime;
     // Live Assistant prioritises a fast first answer; regular Bot mode budgets from its clock.
-    const engineMoveTimeMs = mode === "assistant" ? 800 : Math.max(250, Math.min(5000,
+    const engineMoveTimeMs = mode === "assistant" ? 650 : Math.max(250, Math.min(5000,
       Math.floor(engineRemainingSeconds * 1000 * 0.004 + clockIncrement * 700)
     ));
     runEngineQuery({
