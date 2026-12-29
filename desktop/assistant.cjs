@@ -1,7 +1,7 @@
 (() => {
   const $ = id => document.getElementById(id);
   const glyph = {K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙",k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
-  let worker=null, ready=false, busy=false, fen="", lastAnalysed="", bestFrom="", bestTo="", generation=0;
+  let worker=null, ready=false, busy=false, fen="", lastAnalysed="", bestFrom="", bestTo="", generation=0, aiSide="w";
   const status = value => $("status").textContent=value;
   function render(f) {
     const fields=f.trim().split(/\s+/); if(fields.length!==6)return;
@@ -25,7 +25,7 @@
     }
   }
   function analyse(f) {
-    if(!ready||busy||!f||f===lastAnalysed)return;
+    if(!ready||busy||!f||(f.trim().split(/\s+/)[1]||"w")!==aiSide||f===lastAnalysed)return;
     busy=true;lastAnalysed=f;const id=++generation;
     $("bestmove").textContent="Calculating…";$("evaluation").textContent="Evaluation: calculating";$("pv").textContent="";status("Stockfish analysing live position…");
     worker.postMessage("stop");worker.postMessage("setoption name Threads value 1");worker.postMessage("setoption name Hash value 64");
@@ -43,14 +43,14 @@
     worker.onmessage=({data})=>{
       const line=String(data);
       if(line==="uciok")worker.postMessage("isready");
-      else if(line==="readyok"){ready=true;status("Stockfish ready · waiting for position");if(fen)analyse(fen);}
+      else if(line==="readyok"){ready=true;status("Stockfish ready · waiting for position");if(fen&&(fen.trim().split(/\s+/)[1]||"w")===aiSide)analyse(fen);}
       else if(line.startsWith("bestmove ")){const move=line.split(/\s+/)[1];const score=worker.__score||"";const pv=worker.__pv||"";worker.__finish?.(move,score,pv);worker.__score="";worker.__pv="";}
       else if(line.startsWith("info ")&&line.includes(" score ")){const m=line.match(/ score (cp|mate) (-?\d+)/);const p=line.match(/ pv (.+)$/);if(m)worker.__score=m[1]==="mate"?"Mate in "+m[2]:(Number(m[2])/100).toFixed(2)+" pawns";if(p)worker.__pv=p[1];}
     };
     worker.onerror=()=>status("Stockfish could not load. Check the bundled engine files.");
     worker.postMessage("uci");
   }catch(e){status("Engine error: "+e.message);}
-  if(window.chessArenaDesktop?.onPosition){
-    window.chessArenaDesktop.onPosition(next=>{if(typeof next!=="string")return;fen=next;render(fen);if(ready){busy=false;generation++;analyse(fen);}else status("Loading Stockfish…");});
+  function chooseSide(side){aiSide=side;lastAnalysed="";busy=false;generation++;bestFrom=bestTo="";$("side-white").classList.toggle("selected",side==="w");$("side-black").classList.toggle("selected",side==="b");render(fen);if(fen){if((fen.trim().split(/\s+/)[1]||"w")===aiSide)analyse(fen);else{$("bestmove").textContent="Waiting for "+(aiSide==="b"?"White":"Black")+" to move…";$("evaluation").textContent="AI side: "+(aiSide==="w"?"White":"Black");$("pv").textContent="";status("Waiting for the opponent’s move");}}}\n  $("side-white").addEventListener("click",()=>chooseSide("w"));$("side-black").addEventListener("click",()=>chooseSide("b"));\n  if(window.chessArenaDesktop?.onPosition){
+    window.chessArenaDesktop.onPosition(next=>{if(typeof next!=="string")return;fen=next;render(fen);if(ready){busy=false;generation++;if((fen.trim().split(/\s+/)[1]||"w")===aiSide)analyse(fen);else{ $("bestmove").textContent="Waiting for "+(aiSide==="b"?"White":"Black")+" to move…"; $("evaluation").textContent="AI side: "+(aiSide==="w"?"White":"Black"); $("pv").textContent=""; status("Waiting for the opponent’s move"); }}else status("Loading Stockfish…");});
   }else status("Open this assistant from the Chess Arena desktop app.");
 })();
