@@ -76,7 +76,6 @@
   let mode = "coach"; // "coach" | "computer" | "local" | "online"
   let activeCoachKey = "elena";
   let engineColor = "b"; // Stockfish side in Computer and Live Assistant modes.
-  let assistantSuggestedMove = null;
   let engineGeneration = 0;
   let flipped = false;
   let selected = null;
@@ -547,14 +546,10 @@
         const promotion = chosen[4] || "q";
         computerBusy = false;
         if (mode === "assistant") {
-          assistantSuggestedMove = chosen;
           const detail = game.moves({ verbose: true }).find(m => m.from === from && m.to === to && (m.promotion || "") === (chosen[4] || ""));
           const notation = detail?.san || (from + "-" + to);
-          $("assistant-suggestion-text").textContent = notation + " · " + from + " → " + to + (chosen[4] ? " = " + chosen[4].toUpperCase() : "");
-          $("assistant-suggestion")?.classList.remove("hidden");
-          $("assistant-confirm-move")?.classList.remove("hidden");
-          drawBoardArrows([{ from, to, color: "#26c2a3" }]);
-          setStatus("Stockfish has a move ready. Play it on your friend's board, then confirm below.");
+          setStatus("Stockfish played " + notation + ". Enter your friend's next move on this board.");
+          makeMove(from, to, promotion);
           return;
         }
         makeMove(from, to, promotion);
@@ -954,7 +949,6 @@
   }
 
   function makeMove(from, to, promotion = "q") {
-    if (mode === "assistant" && game.turn() === engineColor && !assistantSuggestedMove) return;
     const beforeFen = game.fen();
     const movingColor = game.turn();
 
@@ -981,11 +975,6 @@
     const afterFen = game.fen();
     clearBoardOverlay();
     liveHintMove = null;
-    if (mode === "assistant") {
-      assistantSuggestedMove = null;
-      $("assistant-suggestion")?.classList.add("hidden");
-      $("assistant-confirm-move")?.classList.add("hidden");
-    }
     pendingPromotion = null;
     $("promotion-modal")?.classList.add("hidden");
     playMoveSound(move);
@@ -1421,9 +1410,6 @@
     $("coach-retry-btn")?.classList.add("hidden");
     setStatus("Your turn. Make a move.");
     updateClocks();
-    assistantSuggestedMove = null;
-    $("assistant-suggestion")?.classList.add("hidden");
-    $("assistant-confirm-move")?.classList.add("hidden");
     flipped = (mode === "computer" || mode === "assistant") && engineColor === "w";
     updatePlayerLabels();
     updateCoachBanner(COACHES[activeCoachKey].intro);
@@ -1511,12 +1497,6 @@
       if (mode === "computer" || mode === "assistant") newGame();
     })
   );
-
-  $("assistant-confirm-move")?.addEventListener("click", () => {
-    if (mode !== "assistant" || !assistantSuggestedMove || gameOver) return;
-    const move = assistantSuggestedMove;
-    makeMove(move.slice(0, 2), move.slice(2, 4), move[4] || "q");
-  });
 
   // Live Coach Hint & Retry Buttons
   $("coach-hint-btn")?.addEventListener("click", () => {
