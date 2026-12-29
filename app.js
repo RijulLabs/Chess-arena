@@ -1603,16 +1603,40 @@
   $("time-control")?.addEventListener("change", requestNewGame);
 
   $("undo-move")?.addEventListener("click", () => {
-    if (gameOver || reviewModeActive) return;
+    if (reviewModeActive) return;
+    if (computerBusy) {
+      setStatus("Wait for Stockfish to finish before undoing.");
+      return;
+    }
+    if (game.history().length === 0) return;
+
+    // Invalidate any queued engine callback and restore the previous playable position.
+    engineGeneration++;
+    computerBusy = false;
+    const pliesToUndo = mode === "assistant" && game.history().length >= 2 ? 2 : 1;
     game.undo();
-    if ((mode === "computer" || mode === "coach") && game.turn() === "b") game.undo();
+    if (pliesToUndo === 2) game.undo();
+    else if ((mode === "computer" || mode === "coach") && game.turn() === "b") game.undo();
+
+    gameOver = false;
+    $("result-modal")?.classList.add("hidden");
     selected = null;
     legalTargets = [];
+    pendingPromotion = null;
+    liveHintMove = null;
     clearBoardOverlay();
     renderBoard();
     renderMoves();
-    setStatus("Last move undone.");
+    setStatus(mode === "assistant"
+      ? "Move undone. Enter your friend's move again."
+      : "Last move undone.");
+
     if (mode === "coach") evaluatePlayerTurnForCoach();
+    if (mode === "assistant" && game.turn() === engineColor) {
+      computerBusy = true;
+      setStatus("Position restored. Stockfish is thinking…");
+      window.setTimeout(requestBotOrCoachMove, 80);
+    }
   });
 
   $("resign")?.addEventListener("click", () => {
