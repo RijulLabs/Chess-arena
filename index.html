@@ -139,6 +139,18 @@
                 </div>
               </div>
 
+              <div id="engine-color-box" class="engine-color-box hidden">
+                <div class="panel-subhead">
+                  <strong>Choose Stockfish's side</strong>
+                  <span class="elo-pill">Stockfish 16</span>
+                </div>
+                <div class="engine-color-options">
+                  <button type="button" class="engine-color-choice" data-engine-color="w" aria-pressed="false">♔ Stockfish White <small>Engine makes the first move</small></button>
+                  <button type="button" class="engine-color-choice selected" data-engine-color="b" aria-pressed="true">♚ Stockfish Black <small>You move first</small></button>
+                </div>
+                <p class="tiny muted">Full-strength Stockfish · one search capped at about 0.9 seconds per move. Actual move quality depends on the position and available hardware.</p>
+              </div>
+
               <div id="online-controls" class="online-controls hidden">
                 <label for="room-code">Room code</label>
                 <div class="room-row"><input id="room-code" maxlength="8" placeholder="e.g. A7K9Q2" /><button id="join-room" class="button button-primary">Join</button></div>
