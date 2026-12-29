@@ -379,6 +379,8 @@
         const line = String(event.data || "");
 
         if (line === "uciok") {
+          stockfishWorker.postMessage("setoption name Threads value 1");
+          stockfishWorker.postMessage("setoption name Hash value 128");
           stockfishWorker.postMessage("isready");
           return;
         }
@@ -445,7 +447,7 @@
       stockfishWorker.postMessage(`setoption name Skill Level value ${skill}`);
     }
     stockfishWorker.postMessage(`position fen ${fen}`);
-    stockfishWorker.postMessage(moveTimeMs ? `go movetime ${Math.max(100, Math.min(1000, moveTimeMs))}` : `go depth ${depth}`);
+    stockfishWorker.postMessage(moveTimeMs ? `go movetime ${Math.max(100, Math.min(5000, moveTimeMs))}` : `go depth ${depth}`);
   }
 
   function evaluatePlayerTurnForCoach() {
@@ -502,14 +504,15 @@
       multiPV: isFullStrength ? 1 : coach.multiPV,
       skill: 20,
       limitElo: isFullStrength ? null : (coach.limitStrength ? coach.elo : null),
-      moveTimeMs: isFullStrength ? 900 : null,
+      moveTimeMs: isFullStrength ? 3000 : null,
       onDone: (lines, fallback) => {
         if (generation !== engineGeneration || game.fen() !== fen || gameOver) {
           computerBusy = false;
           return;
         }
 
-        // Full-strength mode always chooses Stockfish's principal variation.
+        // Full-strength mode chooses Stockfish's principal variation after a longer search.
+        // Its normal search evaluates opponent replies and further continuations.
         // Coach mode retains its intentionally varied lower-strength behaviour.
         let chosen = lines[1]?.uci || fallback;
         if (!isFullStrength) {
