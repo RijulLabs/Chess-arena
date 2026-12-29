@@ -75,6 +75,8 @@
 
   let mode = "coach"; // "coach" | "computer" | "local" | "online"
   let activeCoachKey = "elena";
+  let engineColor = "b"; // In Computer mode, Stockfish can play White or Black.
+  let engineGeneration = 0;
   let flipped = false;
   let selected = null;
   let legalTargets = [];
@@ -429,8 +431,9 @@
     }
   }
 
-  function runEngineQuery({ fen, depth, multiPV, skill = 20, limitElo = null, onDone }) {
+  function runEngineQuery({ fen, depth, multiPV, skill = 20, limitElo = null, moveTimeMs = null, onDone }) {
     if (!stockfishWorker || !stockfishReady) return;
+    if (engineTask) return;
     engineTask = { fen, lines: {}, onDone };
 
     stockfishWorker.postMessage("stop");
@@ -443,7 +446,7 @@
       stockfishWorker.postMessage(`setoption name Skill Level value ${skill}`);
     }
     stockfishWorker.postMessage(`position fen ${fen}`);
-    stockfishWorker.postMessage(`go depth ${depth}`);
+    stockfishWorker.postMessage(moveTimeMs ? `go movetime ${Math.max(100, Math.min(1000, moveTimeMs))}` : `go depth ${depth}`);
   }
 
   function evaluatePlayerTurnForCoach() {
@@ -469,48 +472,59 @@
   }
 
   function requestBotOrCoachMove() {
-    if (gameOver || (mode !== "coach" && mode !== "computer") || game.turn() !== "b") {
+    if (gameOver || (mode !== "coach" && mode !== "computer")) {
       computerBusy = false;
       return;
     }
-
-    const coach = COACHES[activeCoachKey];
-    const fen = game.fen();
-
-    if (!stockfishReady) {
-      setStatus("Loading chess engine…");
-      window.setTimeout(requestBotOrCoachMove, 300);
+    const engineTurn = mode === "computer" ? game.turn() === engineColor : game.turn() === "b";
+    if (!engineTurn) {
+      computerBusy = false;
+      return;
+    }
+    // A previous analysis/search must finish before this worker receives another position.
+    if (engineTask) {
+      window.setTimeout(requestBotOrCoachMove, 80);
       return;
     }
 
+    const generation = engineGeneration;
+    const coach = COACHES[activeCoachKey];
+    const fen = game.fen();
+    if (!stockfishReady) {
+      setStatus("Loading Stockfish engine…");
+      window.setTimeout(requestBotOrCoachMove, 150);
+      return;
+    }
+
+    const isFullStrength = mode === "computer";
     runEngineQuery({
       fen,
-      depth: coach.depth,
-      multiPV: coach.multiPV,
-      skill: coach.skill,
-      limitElo: coach.limitStrength ? coach.elo : null,
+      depth: isFullStrength ? 30 : coach.depth,
+      multiPV: isFullStrength ? 1 : coach.multiPV,
+      skill: 20,
+      limitElo: isFullStrength ? null : (coach.limitStrength ? coach.elo : null),
+      moveTimeMs: isFullStrength ? 900 : null,
       onDone: (lines, fallback) => {
-        if (game.fen() !== fen || gameOver) {
+        if (generation !== engineGeneration || game.fen() !== fen || gameOver) {
           computerBusy = false;
           return;
         }
 
-        // Weighted candidate selection for realistic lower-Elo play
-        const candidates = Object.keys(lines)
-          .sort((a, b) => Number(a) - Number(b))
-          .map((k) => lines[k].uci)
-          .filter(Boolean);
-
-        let chosen = fallback;
-        if (candidates.length > 0) {
-          const r = Math.random();
-          let cumulative = 0;
-          chosen = candidates[0];
-          for (let i = 0; i < candidates.length; i++) {
-            cumulative += coach.pickWeights[i] || 0;
-            if (r <= cumulative) {
-              chosen = candidates[i];
-              break;
+        // Full-strength mode always chooses Stockfish's principal variation.
+        // Coach mode retains its intentionally varied lower-strength behaviour.
+        let chosen = lines[1]?.uci || fallback;
+        if (!isFullStrength) {
+          const candidates = Object.keys(lines)
+            .sort((a, b) => Number(a) - Number(b))
+            .map((k) => lines[k].uci)
+            .filter(Boolean);
+          if (candidates.length) {
+            const r = Math.random();
+            let cumulative = 0;
+            chosen = candidates[0];
+            for (let i = 0; i < candidates.length; i++) {
+              cumulative += coach.pickWeights[i] || 0;
+              if (r <= cumulative) { chosen = candidates[i]; break; }
             }
           }
         }
@@ -519,7 +533,6 @@
           computerBusy = false;
           return;
         }
-
         const from = chosen.slice(0, 2);
         const to = chosen.slice(2, 4);
         const promotion = chosen[4] || "q";
@@ -872,7 +885,7 @@
 
   function onSquareClick(square) {
     if (reviewModeActive) return;
-    if (gameOver || computerBusy || pendingPromotion || ((mode === "computer" || mode === "coach") && game.turn() === "b")) return;
+    if (gameOver || computerBusy || pendingPromotion || (mode === "computer" && game.turn() === engineColor) || (mode === "coach" && game.turn() === "b")) return;
 
     const piece = game.get(square);
 
@@ -970,10 +983,10 @@
       return;
     }
 
-    if ((mode === "computer" || mode === "coach") && game.turn() === "b") {
+    if ((mode === "computer" && game.turn() === engineColor) || (mode === "coach" && game.turn() === "b")) {
       computerBusy = true;
-      setStatus(`${COACHES[activeCoachKey].name} is thinking…`);
-      window.setTimeout(requestBotOrCoachMove, 350);
+      setStatus(mode === "computer" ? "Stockfish is calculating…" : `${COACHES[activeCoachKey].name} is thinking…`);
+      window.setTimeout(requestBotOrCoachMove, mode === "computer" ? 30 : 350);
     } else if (mode === "coach" && game.turn() === "w") {
       evaluatePlayerTurnForCoach();
     }
@@ -981,10 +994,15 @@
 
   function updatePlayerLabels() {
     const coach = COACHES[activeCoachKey];
+    const humanColor = mode === "computer" ? (engineColor === "w" ? "b" : "w") : "w";
     if ($("player-name")) $("player-name").textContent = mode === "local" ? "White" : "You";
-    if ($("player-sub")) $("player-sub").textContent = "White pieces";
+    if ($("player-sub")) $("player-sub").textContent = mode === "computer" ? (humanColor === "w" ? "White pieces" : "Black pieces") : "White pieces";
 
-    if (mode === "coach" || mode === "computer") {
+    if (mode === "computer") {
+      if ($("opponent-avatar")) $("opponent-avatar").textContent = "♞";
+      if ($("opponent-name")) $("opponent-name").textContent = "Stockfish 16 · Full strength";
+      if ($("opponent-sub")) $("opponent-sub").textContent = engineColor === "w" ? "White pieces · moves first" : "Black pieces · replies after you";
+    } else if (mode === "coach") {
       if ($("opponent-avatar")) $("opponent-avatar").textContent = coach.icon;
       if ($("opponent-name")) $("opponent-name").textContent = `${coach.name} (${coach.elo})`;
       if ($("opponent-sub")) $("opponent-sub").textContent = coach.title;
@@ -1343,6 +1361,7 @@
   // =========================================================
 
   function newGame() {
+    engineGeneration++;
     reviewModeActive = false;
     reviewIndex = -1;
     clearBoardOverlay();
@@ -1363,6 +1382,7 @@
     $("coach-retry-btn")?.classList.add("hidden");
     setStatus("Your turn. Make a move.");
     updateClocks();
+    flipped = mode === "computer" && engineColor === "w";
     updatePlayerLabels();
     updateCoachBanner(COACHES[activeCoachKey].intro);
     renderBoard();
@@ -1370,6 +1390,10 @@
 
     if (mode === "coach" && stockfishReady) {
       evaluatePlayerTurnForCoach();
+    } else if (mode === "computer" && engineColor === "w") {
+      computerBusy = true;
+      setStatus("Stockfish is making the opening move…");
+      window.setTimeout(requestBotOrCoachMove, 80);
     }
   }
 
@@ -1378,7 +1402,8 @@
     document.querySelectorAll(".mode-card").forEach((card) =>
       card.classList.toggle("selected", card.dataset.mode === mode)
     );
-    $("coach-selector-box")?.classList.toggle("hidden", mode !== "coach" && mode !== "computer");
+    $("coach-selector-box")?.classList.toggle("hidden", mode !== "coach");
+    $("engine-color-box")?.classList.toggle("hidden", mode !== "computer");
     $("online-controls")?.classList.toggle("hidden", mode !== "online");
 
     if (mode === "online") {
@@ -1387,7 +1412,7 @@
     } else if (mode === "coach") {
       setStatus(`Playing with ${COACHES[activeCoachKey].name} (${COACHES[activeCoachKey].elo} Elo).`);
     } else if (mode === "computer") {
-      setStatus(`Challenging ${COACHES[activeCoachKey].name} (${COACHES[activeCoachKey].elo} Elo).`);
+      setStatus(`Stockfish 16 · Full strength · playing ${engineColor === "w" ? "White" : "Black"} · 1-second move budget.`);
     } else {
       setStatus("Two players share this device.");
     }
@@ -1429,6 +1454,17 @@
   );
   document.querySelectorAll(".coach-option").forEach((btn) =>
     btn.addEventListener("click", () => selectCoach(btn.dataset.coach))
+  );
+  document.querySelectorAll("[data-engine-color]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      engineColor = btn.dataset.engineColor === "w" ? "w" : "b";
+      document.querySelectorAll("[data-engine-color]").forEach((choice) => {
+        const active = choice.dataset.engineColor === engineColor;
+        choice.classList.toggle("selected", active);
+        choice.setAttribute("aria-pressed", String(active));
+      });
+      if (mode === "computer") newGame();
+    })
   );
 
   // Live Coach Hint & Retry Buttons
