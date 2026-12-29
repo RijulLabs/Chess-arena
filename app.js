@@ -82,6 +82,7 @@
   let legalTargets = [];
   let whiteTime = 600;
   let blackTime = 600;
+  let clockIncrement = 0;
   let clockTimer = null;
   let clockRunning = false;
   let gameOver = false;
@@ -498,13 +499,18 @@
     }
 
     const isFullStrength = mode === "computer";
+    const engineRemainingSeconds = engineColor === "w" ? whiteTime : blackTime;
+    // Spend a little more time in longer controls, while preserving time for later moves.
+    const engineMoveTimeMs = Math.max(250, Math.min(5000,
+      Math.floor(engineRemainingSeconds * 1000 * 0.004 + clockIncrement * 700)
+    ));
     runEngineQuery({
       fen,
       depth: isFullStrength ? 30 : coach.depth,
       multiPV: isFullStrength ? 1 : coach.multiPV,
       skill: 20,
       limitElo: isFullStrength ? null : (coach.limitStrength ? coach.elo : null),
-      moveTimeMs: isFullStrength ? 3000 : null,
+      moveTimeMs: isFullStrength ? engineMoveTimeMs : null,
       onDone: (lines, fallback) => {
         if (generation !== engineGeneration || game.fen() !== fen || gameOver) {
           computerBusy = false;
@@ -955,6 +961,10 @@
     }
     if (!move) return;
 
+    // Chess.com-style increment: add the selected bonus after each completed move.
+    if (movingColor === "w") whiteTime += clockIncrement;
+    else blackTime += clockIncrement;
+
     const afterFen = game.fen();
     clearBoardOverlay();
     liveHintMove = null;
@@ -1379,9 +1389,11 @@
     lastPlayerSnapshot = null;
     stopClock();
 
-    const minutes = Number($("time-control")?.value || 10);
-    whiteTime = minutes * 60;
-    blackTime = minutes * 60;
+    const timeParts = String($("time-control")?.value || "600+0").split("+").map(Number);
+    const baseSeconds = Number.isFinite(timeParts[0]) ? timeParts[0] : 600;
+    clockIncrement = Number.isFinite(timeParts[1]) ? timeParts[1] : 0;
+    whiteTime = baseSeconds;
+    blackTime = baseSeconds;
 
     $("result-modal")?.classList.add("hidden");
     $("coach-retry-btn")?.classList.add("hidden");
@@ -1417,7 +1429,7 @@
     } else if (mode === "coach") {
       setStatus(`Playing with ${COACHES[activeCoachKey].name} (${COACHES[activeCoachKey].elo} Elo).`);
     } else if (mode === "computer") {
-      setStatus(`Stockfish 16 · Full strength · playing ${engineColor === "w" ? "White" : "Black"} · 1-second move budget.`);
+      setStatus(`Stockfish 16 · Full strength · playing ${engineColor === "w" ? "White" : "Black"} · manages its clock.`);
     } else {
       setStatus("Two players share this device.");
     }
