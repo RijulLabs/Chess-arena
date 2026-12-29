@@ -814,6 +814,9 @@
         board.appendChild(square);
       }
     }
+    if (customChess === game && window.chessArenaDesktop?.publishPosition) {
+      window.chessArenaDesktop.publishPosition(customChess.fen());
+    }
   }
 
   function renderMoves() {
