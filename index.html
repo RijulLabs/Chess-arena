@@ -148,7 +148,7 @@
                   <button type="button" class="engine-color-choice" data-engine-color="w" aria-pressed="false">♔ Stockfish White <small>Engine makes the first move</small></button>
                   <button type="button" class="engine-color-choice selected" data-engine-color="b" aria-pressed="true">♚ Stockfish Black <small>You move first</small></button>
                 </div>
-                <p class="tiny muted">Full-strength Stockfish · one search capped at about 0.9 seconds per move. Actual move quality depends on the position and available hardware.</p>
+                <p class="tiny muted">Full-strength Stockfish · adjusts its thinking time to its remaining clock and the selected increment.</p>
               </div>
 
               <div id="online-controls" class="online-controls hidden">
@@ -161,10 +161,13 @@
               <div class="setting-row">
                 <div><strong>Time control</strong><small>Minutes per player</small></div>
                 <select id="time-control">
-                  <option value="3">3 min</option>
-                  <option value="5">5 min</option>
-                  <option value="10" selected>10 min</option>
-                  <option value="15">15 min</option>
+                  <option value="60+0">1 min · Bullet</option>
+                  <option value="180+0">3 min · Blitz</option>
+                  <option value="180+2">3 min + 2 sec</option>
+                  <option value="300+0">5 min · Blitz</option>
+                  <option value="600+0" selected>10 min · Rapid</option>
+                  <option value="900+10">15 min + 10 sec</option>
+                  <option value="1800+0">30 min · Classical</option>
                 </select>
               </div>
 
