@@ -436,9 +436,11 @@
 
   function runEngineQuery({ fen, depth, multiPV, skill = 20, limitElo = null, moveTimeMs = null, onDone }) {
     if (!stockfishWorker || !stockfishReady) return;
+    // Callers queue searches until the previous engineTask finishes. Do not send
+    // an unconditional "stop": Stockfish can answer with bestmove (none) when
+    // there is no active search, which would silently cancel the assistant reply.
     engineTask = { fen, lines: {}, onDone };
 
-    stockfishWorker.postMessage("stop");
     stockfishWorker.postMessage(`setoption name MultiPV value ${multiPV}`);
     if (limitElo) {
       stockfishWorker.postMessage("setoption name UCI_LimitStrength value true");
@@ -548,8 +550,13 @@
         if (mode === "assistant") {
           const detail = game.moves({ verbose: true }).find(m => m.from === from && m.to === to && (m.promotion || "") === (chosen[4] || ""));
           const notation = detail?.san || (from + "-" + to);
-          setStatus("Stockfish played " + notation + ". Enter your friend's next move on this board.");
-          makeMove(from, to, promotion);
+          const applied = makeMove(from, to, promotion);
+          if (!applied) {
+            computerBusy = false;
+            setStatus("Stockfish returned an illegal move. Please start a new game and check the engine files.");
+          } else {
+            setStatus("Stockfish played " + notation + ". Enter your friend's next move on this board.");
+          }
           return;
         }
         makeMove(from, to, promotion);
@@ -966,7 +973,7 @@
     } catch (_) {
       move = null;
     }
-    if (!move) return;
+    if (!move) return false;
 
     // Chess.com-style increment: add the selected bonus after each completed move.
     if (movingColor === "w") whiteTime += clockIncrement;
@@ -1012,6 +1019,7 @@
     } else if (mode === "coach" && game.turn() === "w") {
       evaluatePlayerTurnForCoach();
     }
+    return true;
   }
 
   function updatePlayerLabels() {
