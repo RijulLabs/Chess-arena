@@ -964,3 +964,47 @@ body[data-board-theme="classic"] .square.dark{background:#343b43!important}
 .cls-mistake   { color: #e58f2a !important; }
 .cls-miss      { color: #ff7769 !important; }
 .cls-blunder   { color: #ca3431 !important; }
+
+/* Full-strength Stockfish opponent controls */
+.engine-color-box {
+  margin-top: 14px;
+  padding: 13px;
+  border-radius: 12px;
+  background: #111922;
+  border: 1px solid var(--line);
+}
+.engine-color-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.engine-color-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 11px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #18232f;
+  color: var(--text);
+  font: 700 12px "DM Sans", sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+.engine-color-choice small {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 500;
+}
+.engine-color-choice.selected {
+  border-color: #e2b85b;
+  background: #e2b85b18;
+  box-shadow: 0 0 0 1px #e2b85b33;
+}
+.engine-color-choice:focus-visible {
+  outline: 2px solid #e2b85b;
+  outline-offset: 3px;
+}
+@media (max-width: 480px) {
+  .engine-color-options { grid-template-columns: 1fr; }
+}
