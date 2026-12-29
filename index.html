@@ -105,6 +105,7 @@
               <div class="mode-grid">
                 <button class="mode-card selected" data-mode="coach"><span class="mode-emoji">🎓</span><strong>Play Coach</strong><small>Guided + hints</small></button>
                 <button class="mode-card" data-mode="computer"><span class="mode-emoji">🤖</span><strong>Play Bot</strong><small>Pure match</small></button>
+                <button class="mode-card" data-mode="assistant"><span class="mode-emoji">⚡</span><strong>Live Assistant</strong><small>Enter friend moves</small></button>
                 <button class="mode-card" data-mode="local"><span class="mode-emoji">👥</span><strong>Local 2P</strong><small>Same device</small></button>
                 <button class="mode-card" data-mode="online"><span class="mode-emoji">🌐</span><strong>Online</strong><small>Friend room</small></button>
               </div>
@@ -148,7 +149,18 @@
                   <button type="button" class="engine-color-choice" data-engine-color="w" aria-pressed="false">♔ Stockfish White <small>Engine makes the first move</small></button>
                   <button type="button" class="engine-color-choice selected" data-engine-color="b" aria-pressed="true">♚ Stockfish Black <small>You move first</small></button>
                 </div>
-                <p class="tiny muted">Full-strength Stockfish · adjusts its thinking time to its remaining clock and the selected increment.</p>
+                <p class="tiny muted">Full-strength Stockfish · choose the side it plays.</p>
+              </div>
+
+              <div id="assistant-mode-help" class="assistant-mode-help hidden">
+                <strong>Live friend-game workflow</strong>
+                <p>Enter your friend's moves on this board. Stockfish calculates a reply in about 0.8 seconds. Play that suggested move on your friend's board, then confirm it here to continue.</p>
+                <div id="assistant-suggestion" class="assistant-suggestion hidden" aria-live="polite">
+                  <span>STOCKFISH SUGGESTS</span>
+                  <strong id="assistant-suggestion-text">Calculating…</strong>
+                </div>
+                <button id="assistant-confirm-move" class="button button-primary full-width hidden" type="button">I played this move — continue</button>
+                <p class="tiny muted">The helper clock is disabled; use the time control on your actual game.</p>
               </div>
 
               <div id="online-controls" class="online-controls hidden">
