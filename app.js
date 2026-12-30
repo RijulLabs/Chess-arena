@@ -9,51 +9,51 @@
     maya: {
       id: "maya",
       name: "Coach Maya",
-      elo: 400,
+      elo: 300,
       title: "Beginner Guide",
       icon: "🌱",
       skill: 0,
       limitStrength: false,
-      depth: 4,
-      multiPV: 5,
-      pickWeights: [0.30, 0.25, 0.20, 0.15, 0.10],
+      depth: 3,
+      multiPV: 4,
+      pickWeights: [0.45, 0.30, 0.15, 0.10],
       intro: "Hi! I'm Maya. Let's focus on keeping your pieces defended and getting your king castled safely."
     },
     leo: {
       id: "leo",
       name: "Coach Leo",
-      elo: 800,
+      elo: 500,
       title: "Tactics Spotter",
       icon: "⚡",
-      skill: 3,
+      skill: 2,
       limitStrength: false,
-      depth: 6,
+      depth: 4,
       multiPV: 4,
-      pickWeights: [0.45, 0.30, 0.15, 0.10],
+      pickWeights: [0.60, 0.25, 0.10, 0.05],
       intro: "Hey! I'm Leo. Watch out for one-move forks, undefended pieces, and quick checkmate threats."
     },
     elena: {
       id: "elena",
       name: "Coach Elena",
-      elo: 1200,
+      elo: 700,
       title: "Club Tactician",
       icon: "🎯",
-      skill: 7,
+      skill: 4,
       limitStrength: false,
-      depth: 8,
+      depth: 5,
       multiPV: 3,
-      pickWeights: [0.68, 0.22, 0.10],
+      pickWeights: [0.70, 0.20, 0.10],
       intro: "Ready to sharpen your tactics? I'll flag pins, skewers, and missed opportunities as you play."
     },
     viktor: {
       id: "viktor",
       name: "Coach Viktor",
-      elo: 1600,
+      elo: 900,
       title: "Positional Strategist",
       icon: "🛡️",
-      skill: 14,
-      limitStrength: true,
-      depth: 11,
+      skill: 6,
+      limitStrength: false,
+      depth: 7,
       multiPV: 2,
       pickWeights: [0.85, 0.15],
       intro: "I'm Viktor. Let's work on pawn structure, open files, and activating every piece."
@@ -61,12 +61,12 @@
     aria: {
       id: "aria",
       name: "Coach Aria",
-      elo: 2200,
-      title: "Grandmaster Mentor",
+      elo: 1200,
+      title: "Advanced Trainer",
       icon: "👑",
-      skill: 20,
+      skill: 8,
       limitStrength: false,
-      depth: 14,
+      depth: 9,
       multiPV: 1,
       pickWeights: [1.0],
       intro: "I'm Aria. Every tempo counts—let's calculate accurately and punish imprecise moves."
@@ -75,6 +75,7 @@
 
   let mode = "coach"; // "coach" | "computer" | "local" | "online"
   let activeCoachKey = "elena";
+  let solidPlayMode = true; // Training-only: prefer the engine's top-ranked coach move.
   let engineColor = "b"; // Stockfish side in Computer and Live Assistant modes.
   let engineGeneration = 0;
   let flipped = false;
@@ -523,7 +524,7 @@
         // Its normal search evaluates opponent replies and further continuations.
         // Coach mode retains its intentionally varied lower-strength behaviour.
         let chosen = lines[1]?.uci || fallback;
-        if (!isFullStrength) {
+        if (!isFullStrength && !solidPlayMode) {
           const candidates = Object.keys(lines)
             .sort((a, b) => Number(a) - Number(b))
             .map((k) => lines[k].uci)
@@ -537,6 +538,10 @@
               if (r <= cumulative) { chosen = candidates[i]; break; }
             }
           }
+        } else if (!isFullStrength) {
+          // Solid Play is for games against this site's training bot only.
+          // Keep the strongest line from the current coach search; never touch Live Assistant.
+          chosen = lines[1]?.uci || fallback;
         }
 
         if (!chosen || chosen === "(none)") {
@@ -1447,7 +1452,7 @@
       setStatus("Online rooms need Supabase configuration. Coach, Bot, and Local modes are ready.");
       $("room-status").textContent = "Online multiplayer is not configured yet.";
     } else if (mode === "coach") {
-      setStatus(`Playing with ${COACHES[activeCoachKey].name} (${COACHES[activeCoachKey].elo} Elo).`);
+      setStatus(`Playing with ${COACHES[activeCoachKey].name} (${COACHES[activeCoachKey].elo} Elo) · ${solidPlayMode ? "Solid Play" : "Varied practice"}.`);
     } else if (mode === "computer") {
       setStatus(`Stockfish 16 · Full strength · playing ${engineColor === "w" ? "White" : "Black"} · manages its clock.`);
     } else if (mode === "assistant") {
@@ -1494,6 +1499,14 @@
   document.querySelectorAll(".coach-option").forEach((btn) =>
     btn.addEventListener("click", () => selectCoach(btn.dataset.coach))
   );
+  $("solid-play-toggle")?.addEventListener("change", (event) => {
+    solidPlayMode = !!event.target.checked;
+    if (mode === "coach") {
+      setStatus(solidPlayMode
+        ? "Solid Play enabled · the training bot will prefer its top-ranked move."
+        : "Varied practice enabled · the training bot may choose from several candidate moves.");
+    }
+  });
   document.querySelectorAll("[data-engine-color]").forEach((btn) =>
     btn.addEventListener("click", () => {
       engineColor = btn.dataset.engineColor === "w" ? "w" : "b";
