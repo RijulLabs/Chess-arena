@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
   const game = new Chess();
 
-  // Coach definitions (400 to 2200+ Elo)
+  // Coach training levels (approx. 300 to 1200 Elo)
   const COACHES = {
     maya: {
       id: "maya",
