@@ -1011,3 +1011,11 @@ body[data-board-theme="classic"] .square.dark{background:#343b43!important}
 
 /* Live Assistant */
 .assistant-mode-help{margin-top:12px;padding:13px;border:1px solid var(--line);border-radius:11px;background:#111c24}.assistant-mode-help strong{font-size:12px}.assistant-mode-help p{font-size:11px;line-height:1.55;color:var(--muted);margin:7px 0}.assistant-suggestion{display:flex;flex-direction:column;gap:5px;margin:10px 0;padding:12px;border-radius:9px;background:#26c2a314;border:1px solid #26c2a355}.assistant-suggestion span{font-size:9px;font-weight:800;letter-spacing:1px;color:#26c2a3}.assistant-suggestion strong{font:700 20px "Space Grotesk",sans-serif;color:var(--text)}
+
+
+/* Solid Play training control */
+.solid-play-option{display:flex;align-items:center;gap:10px;margin-top:12px;padding:11px;border:1px solid var(--line);border-radius:9px;background:#18232f;cursor:pointer}
+.solid-play-option input{width:18px;height:18px;flex:none;accent-color:var(--green)}
+.solid-play-option span{display:flex;flex-direction:column;gap:3px}
+.solid-play-option strong{font-size:12px}
+.solid-play-option small{font-size:10px;line-height:1.45;color:var(--muted)}
