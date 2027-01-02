@@ -535,13 +535,14 @@
             .map((k) => lines[k])
             .filter((entry) => entry?.uci);
           if (candidates.length > 1) {
-            // Vary candidate selection by rating: lower levels take more second/third/fourth choices;
-            // higher levels usually choose the top line, while still allowing variety.
-            const topWeight = liveAnalysisElo <= 500 ? 0.25
-              : liveAnalysisElo <= 800 ? 0.40
-              : liveAnalysisElo <= 1100 ? 0.55
-              : liveAnalysisElo <= 1400 ? 0.70
-              : liveAnalysisElo <= 1700 ? 0.82 : 0.90;
+            // Keep the opponent focused on strong continuations at every level.
+            // Lower ratings still use Stockfish's strength limit, while higher ratings
+            // increasingly favour the principal variation instead of random alternatives.
+            const topWeight = liveAnalysisElo <= 500 ? 0.50
+              : liveAnalysisElo <= 800 ? 0.60
+              : liveAnalysisElo <= 1100 ? 0.70
+              : liveAnalysisElo <= 1400 ? 0.80
+              : liveAnalysisElo <= 1700 ? 0.90 : 0.97;
             const remaining = 1 - topWeight;
             const weights = candidates.map((_, i) => i === 0 ? topWeight : remaining / (candidates.length - 1));
             let roll = Math.random();
