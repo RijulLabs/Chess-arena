@@ -518,7 +518,8 @@
     const engineMoveTimeMs = mode === "assistant" ? 650 : isLiveAnalysis
       ? Math.max(350, Math.min(1400, 350 + liveAnalysisElo * 0.45))
       : Math.max(250, Math.min(5000, Math.floor(engineRemainingSeconds * 1000 * 0.004 + clockIncrement * 700)));
-    // Stockfish 16 UCI_Elo starts at 1320; use Skill Level below that range.\n    const liveSkill = Math.max(0, Math.min(20, Math.round((liveAnalysisElo - 300) / 1000 * 20)));
+    // Stockfish 16 UCI_Elo starts at 1320; use Skill Level below that range.
+    const liveSkill = Math.max(0, Math.min(20, Math.round((liveAnalysisElo - 300) / 1000 * 20)));
     runEngineQuery({
       fen,
       depth: isFullStrength ? 30 : isLiveAnalysis ? (liveAnalysisElo <= 700 ? 7 : liveAnalysisElo <= 1200 ? 9 : 12) : coach.depth,
@@ -1571,6 +1572,7 @@
       setStatus(`Live Analysis strength set to approximately ${liveAnalysisElo} Elo. Start a new game to apply it cleanly.`);
     }
   });
+  if ($("live-adaptive-toggle")) $("live-adaptive-toggle").checked = liveAdaptiveEnabled;
   $("live-adaptive-toggle")?.addEventListener("change", (event) => {
     liveAdaptiveEnabled = !!event.target.checked;
     localStorage.setItem("chessArenaLiveAdaptive", String(liveAdaptiveEnabled));
