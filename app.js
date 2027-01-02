@@ -78,6 +78,13 @@
   let solidPlayMode = true; // Training-only: prefer the engine's top-ranked coach move.
   let engineColor = "b"; // Stockfish side in Computer, Live Assistant, and Live Analysis modes.
   let liveAnalysisElo = 700;
+  let liveAdaptiveEnabled = localStorage.getItem("chessArenaLiveAdaptive") !== "false";
+  let liveAdaptiveResults = (() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("chessArenaLiveResults") || "[]");
+      return Array.isArray(saved) ? saved.filter(v => v === 0 || v === 0.5 || v === 1).slice(-6) : [];
+    } catch (_) { return []; }
+  })();
   let engineGeneration = 0;
   let flipped = false;
   let selected = null;
@@ -511,7 +518,7 @@
     const engineMoveTimeMs = mode === "assistant" ? 650 : isLiveAnalysis
       ? Math.max(350, Math.min(1400, 350 + liveAnalysisElo * 0.45))
       : Math.max(250, Math.min(5000, Math.floor(engineRemainingSeconds * 1000 * 0.004 + clockIncrement * 700)));
-    const liveSkill = Math.max(0, Math.min(12, Math.round((liveAnalysisElo - 300) / 100 * 0.75)));
+    // Stockfish 16 UCI_Elo starts at 1320; use Skill Level below that range.\n    const liveSkill = Math.max(0, Math.min(20, Math.round((liveAnalysisElo - 300) / 1000 * 20)));
     runEngineQuery({
       fen,
       depth: isFullStrength ? 30 : isLiveAnalysis ? (liveAnalysisElo <= 700 ? 7 : liveAnalysisElo <= 1200 ? 9 : 12) : coach.depth,
@@ -1102,7 +1109,26 @@
       stats.streak = 0;
     }
     saveStats();
-    setStatus(message);
+    let resultStatus = message;
+    if (mode === "live-analysis" && liveAdaptiveEnabled) {
+      const userScore = !winnerColor ? 0.5 : winnerColor === (engineColor === "w" ? "b" : "w") ? 1 : 0;
+      liveAdaptiveResults.push(userScore);
+      if (liveAdaptiveResults.length > 6) liveAdaptiveResults.shift();
+      localStorage.setItem("chessArenaLiveResults", JSON.stringify(liveAdaptiveResults));
+      if (liveAdaptiveResults.length === 6) {
+        const score = liveAdaptiveResults.reduce((sum, value) => sum + value, 0);
+        if (score < 4) liveAnalysisElo = Math.max(300, liveAnalysisElo - 100);
+        else if (score > 4) liveAnalysisElo = Math.min(1900, liveAnalysisElo + 100);
+        liveAdaptiveResults = liveAdaptiveResults.slice(3);
+        localStorage.setItem("chessArenaLiveResults", JSON.stringify(liveAdaptiveResults));
+        const selector = $("live-analysis-elo");
+        if (selector) selector.value = String(liveAnalysisElo);
+        if ($("live-analysis-elo-label")) $("live-analysis-elo-label").textContent = `${liveAnalysisElo} Elo`;
+        updatePlayerLabels();
+        resultStatus = `Adaptive Friendly: last six score ${score}/6. Next opponent set to approximately ${liveAnalysisElo} Elo.`;
+      }
+    }
+    setStatus(resultStatus);
     if (mode === "coach") {
       updateCoachBanner(`${message} Click "Game Review" to inspect every move and see your accuracy score.`);
     }
@@ -1544,6 +1570,13 @@
     if (mode === "live-analysis") {
       setStatus(`Live Analysis strength set to approximately ${liveAnalysisElo} Elo. Start a new game to apply it cleanly.`);
     }
+  });
+  $("live-adaptive-toggle")?.addEventListener("change", (event) => {
+    liveAdaptiveEnabled = !!event.target.checked;
+    localStorage.setItem("chessArenaLiveAdaptive", String(liveAdaptiveEnabled));
+    setStatus(liveAdaptiveEnabled
+      ? "Adaptive Friendly enabled · rating adjusts every six Live Analysis games toward a 4/6 score."
+      : "Adaptive Friendly disabled · selected Stockfish rating stays fixed.");
   });
   $("solid-play-toggle")?.addEventListener("change", (event) => {
     solidPlayMode = !!event.target.checked;
