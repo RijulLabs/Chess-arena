@@ -106,6 +106,7 @@
                 <button class="mode-card selected" data-mode="coach"><span class="mode-emoji">🎓</span><strong>Play Coach</strong><small>Guided + hints</small></button>
                 <button class="mode-card" data-mode="computer"><span class="mode-emoji">🤖</span><strong>Play Bot</strong><small>Pure match</small></button>
                 <button class="mode-card" data-mode="assistant"><span class="mode-emoji">⚡</span><strong>Live Assistant</strong><small>Enter friend moves</small></button>
+                <button class="mode-card" data-mode="live-analysis"><span class="mode-emoji">♟</span><strong>Live Analysis</strong><small>Rated Stockfish match</small></button>
                 <button class="mode-card" data-mode="local"><span class="mode-emoji">👥</span><strong>Local 2P</strong><small>Same device</small></button>
                 <button class="mode-card" data-mode="online"><span class="mode-emoji">🌐</span><strong>Online</strong><small>Friend room</small></button>
               </div>
@@ -154,7 +155,26 @@
                   <button type="button" class="engine-color-choice" data-engine-color="w" aria-pressed="false">♔ Stockfish White <small>Engine makes the first move</small></button>
                   <button type="button" class="engine-color-choice selected" data-engine-color="b" aria-pressed="true">♚ Stockfish Black <small>You move first</small></button>
                 </div>
-                <p class="tiny muted">Full-strength Stockfish · choose the side it plays.</p>
+                <p class="tiny muted" id="engine-color-help">Choose which colour Stockfish controls.</p>
+                <div id="live-analysis-rating-box" class="live-analysis-rating-box hidden">
+                  <div class="panel-subhead">
+                    <strong>Stockfish playing strength</strong>
+                    <span id="live-analysis-elo-label" class="elo-pill">700 Elo</span>
+                  </div>
+                  <label for="live-analysis-elo" class="tiny muted">Approximate opponent rating</label>
+                  <select id="live-analysis-elo" class="full-width">
+                    <option value="300">300 Elo</option><option value="400">400 Elo</option>
+                    <option value="500">500 Elo</option><option value="600">600 Elo</option>
+                    <option value="700" selected>700 Elo</option><option value="800">800 Elo</option>
+                    <option value="900">900 Elo</option><option value="1000">1000 Elo</option>
+                    <option value="1100">1100 Elo</option><option value="1200">1200 Elo</option>
+                    <option value="1300">1300 Elo</option><option value="1400">1400 Elo</option>
+                    <option value="1500">1500 Elo</option><option value="1600">1600 Elo</option>
+                    <option value="1700">1700 Elo</option><option value="1800">1800 Elo</option>
+                    <option value="1900">1900 Elo</option>
+                  </select>
+                  <p class="tiny muted">Moves are varied across engine candidates. Strength is an estimate, not a certified Elo rating; brilliant moves can still occur when the position calls for them.</p>
+                </div>
               </div>
 
 
