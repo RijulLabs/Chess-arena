@@ -173,7 +173,11 @@
                     <option value="1700">1700 Elo</option><option value="1800">1800 Elo</option>
                     <option value="1900">1900 Elo</option>
                   </select>
-                  <p class="tiny muted">Moves are varied across engine candidates. Strength is an estimate, not a certified Elo rating; brilliant moves can still occur when the position calls for them.</p>
+                  <label class="solid-play-option" for="live-adaptive-toggle">
+                    <input id="live-adaptive-toggle" type="checkbox" checked>
+                    <span><strong>Adaptive Friendly · target 4/6</strong><small>Uses your last six Live Analysis results to adjust the displayed opponent rating. Turn it off anytime.</small></span>
+                  </label>
+                  <p class="tiny muted">Stockfish remains clearly identified. Rating is approximate, not certified; tactical moves and mistakes depend on the position.</p>
                 </div>
               </div>
 
