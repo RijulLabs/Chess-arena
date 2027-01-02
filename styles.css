@@ -1019,3 +1019,23 @@ body[data-board-theme="classic"] .square.dark{background:#343b43!important}
 .solid-play-option span{display:flex;flex-direction:column;gap:3px}
 .solid-play-option strong{font-size:12px}
 .solid-play-option small{font-size:10px;line-height:1.45;color:var(--muted)}
+
+
+/* Elo selector for Live Analysis */
+.live-analysis-rating-box {
+  margin-top: 13px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #0d171f;
+}
+.live-analysis-rating-box label {
+  display: block;
+  margin: 10px 0 6px;
+}
+.live-analysis-rating-box select {
+  width: 100%;
+}
+.live-analysis-rating-box p {
+  margin: 9px 0 0;
+}
