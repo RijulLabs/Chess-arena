@@ -1112,7 +1112,7 @@
     saveStats();
     let resultStatus = message;
     if (mode === "live-analysis" && liveAdaptiveEnabled) {
-      const userScore = !winnerColor ? 0.5 : winnerColor === (engineColor === "w" ? "b" : "w") ? 1 : 0;
+      const userScore = winnerColor && winnerColor === (engineColor === "w" ? "b" : "w") ? 1 : 0;
       liveAdaptiveResults.push(userScore);
       if (liveAdaptiveResults.length > 6) liveAdaptiveResults.shift();
       localStorage.setItem("chessArenaLiveResults", JSON.stringify(liveAdaptiveResults));
