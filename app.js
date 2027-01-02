@@ -76,7 +76,8 @@
   let mode = "coach"; // "coach" | "computer" | "local" | "online"
   let activeCoachKey = "elena";
   let solidPlayMode = true; // Training-only: prefer the engine's top-ranked coach move.
-  let engineColor = "b"; // Stockfish side in Computer and Live Assistant modes.
+  let engineColor = "b"; // Stockfish side in Computer, Live Assistant, and Live Analysis modes.
+  let liveAnalysisElo = 700;
   let engineGeneration = 0;
   let flipped = false;
   let selected = null;
@@ -443,9 +444,9 @@
     engineTask = { fen, lines: {}, onDone };
 
     stockfishWorker.postMessage(`setoption name MultiPV value ${multiPV}`);
-    if (limitElo) {
+    if (limitElo !== null && limitElo !== undefined) {
       stockfishWorker.postMessage("setoption name UCI_LimitStrength value true");
-      stockfishWorker.postMessage(`setoption name UCI_Elo value ${Math.max(1320, limitElo)}`);
+      stockfishWorker.postMessage(`setoption name UCI_Elo value ${Math.max(1320, Math.min(3190, limitElo))}`);
     } else {
       stockfishWorker.postMessage("setoption name UCI_LimitStrength value false");
       stockfishWorker.postMessage(`setoption name Skill Level value ${skill}`);
@@ -477,11 +478,13 @@
   }
 
   function requestBotOrCoachMove() {
-    if (gameOver || (mode !== "coach" && mode !== "computer" && mode !== "assistant")) {
+    if (gameOver || !["coach", "computer", "assistant", "live-analysis"].includes(mode)) {
       computerBusy = false;
       return;
     }
-    const engineTurn = (mode === "computer" || mode === "assistant") ? game.turn() === engineColor : game.turn() === "b";
+    const engineTurn = (mode === "computer" || mode === "assistant" || mode === "live-analysis")
+      ? game.turn() === engineColor
+      : game.turn() === "b";
     if (!engineTurn) {
       computerBusy = false;
       return;
@@ -501,19 +504,21 @@
       return;
     }
 
-    const isFullStrength = mode === "computer" || mode === "assistant";
+    const isFullStrength = mode === "computer";
+    const isLiveAnalysis = mode === "live-analysis";
     const engineRemainingSeconds = engineColor === "w" ? whiteTime : blackTime;
-    // Live Assistant prioritises a fast first answer; regular Bot mode budgets from its clock.
-    const engineMoveTimeMs = mode === "assistant" ? 650 : Math.max(250, Math.min(5000,
-      Math.floor(engineRemainingSeconds * 1000 * 0.004 + clockIncrement * 700)
-    ));
+    // Live Assistant and Live Analysis prioritise a responsive move; regular Bot mode budgets from its clock.
+    const engineMoveTimeMs = mode === "assistant" ? 650 : isLiveAnalysis
+      ? Math.max(350, Math.min(1400, 350 + liveAnalysisElo * 0.45))
+      : Math.max(250, Math.min(5000, Math.floor(engineRemainingSeconds * 1000 * 0.004 + clockIncrement * 700)));
+    const liveSkill = Math.max(0, Math.min(12, Math.round((liveAnalysisElo - 300) / 100 * 0.75)));
     runEngineQuery({
       fen,
-      depth: isFullStrength ? 30 : coach.depth,
-      multiPV: isFullStrength ? 1 : coach.multiPV,
-      skill: 20,
-      limitElo: isFullStrength ? null : (coach.limitStrength ? coach.elo : null),
-      moveTimeMs: isFullStrength ? engineMoveTimeMs : null,
+      depth: isFullStrength ? 30 : isLiveAnalysis ? (liveAnalysisElo <= 700 ? 7 : liveAnalysisElo <= 1200 ? 9 : 12) : coach.depth,
+      multiPV: isFullStrength ? 1 : isLiveAnalysis ? (liveAnalysisElo <= 1200 ? 4 : 3) : coach.multiPV,
+      skill: isLiveAnalysis ? liveSkill : 20,
+      limitElo: isLiveAnalysis && liveAnalysisElo >= 1320 ? liveAnalysisElo : isFullStrength ? null : (coach.limitStrength ? coach.elo : null),
+      moveTimeMs: isFullStrength || isLiveAnalysis ? engineMoveTimeMs : null,
       onDone: (lines, fallback) => {
         if (generation !== engineGeneration || game.fen() !== fen || gameOver) {
           computerBusy = false;
@@ -524,7 +529,28 @@
         // Its normal search evaluates opponent replies and further continuations.
         // Coach mode retains its intentionally varied lower-strength behaviour.
         let chosen = lines[1]?.uci || fallback;
-        if (!isFullStrength && !solidPlayMode) {
+        if (isLiveAnalysis) {
+          const candidates = Object.keys(lines)
+            .sort((a, b) => Number(a) - Number(b))
+            .map((k) => lines[k])
+            .filter((entry) => entry?.uci);
+          if (candidates.length > 1) {
+            // Vary candidate selection by rating: lower levels take more second/third/fourth choices;
+            // higher levels usually choose the top line, while still allowing variety.
+            const topWeight = liveAnalysisElo <= 500 ? 0.25
+              : liveAnalysisElo <= 800 ? 0.40
+              : liveAnalysisElo <= 1100 ? 0.55
+              : liveAnalysisElo <= 1400 ? 0.70
+              : liveAnalysisElo <= 1700 ? 0.82 : 0.90;
+            const remaining = 1 - topWeight;
+            const weights = candidates.map((_, i) => i === 0 ? topWeight : remaining / (candidates.length - 1));
+            let roll = Math.random();
+            for (let i = 0; i < candidates.length; i++) {
+              roll -= weights[i];
+              if (roll <= 0) { chosen = candidates[i].uci; break; }
+            }
+          }
+        } else if (!isFullStrength && !solidPlayMode) {
           const candidates = Object.keys(lines)
             .sort((a, b) => Number(a) - Number(b))
             .map((k) => lines[k].uci)
@@ -552,13 +578,15 @@
         const to = chosen.slice(2, 4);
         const promotion = chosen[4] || "q";
         computerBusy = false;
-        if (mode === "assistant") {
+        if (mode === "assistant" || isLiveAnalysis) {
           const detail = game.moves({ verbose: true }).find(m => m.from === from && m.to === to && (m.promotion || "") === (chosen[4] || ""));
           const notation = detail?.san || (from + "-" + to);
           const applied = makeMove(from, to, promotion);
           if (!applied) {
             computerBusy = false;
             setStatus("Stockfish returned an illegal move. Please start a new game and check the engine files.");
+          } else if (isLiveAnalysis) {
+            setStatus(`Live Analysis · Stockfish ${liveAnalysisElo} Elo played ${notation}. Your move.`);
           } else {
             setStatus("Stockfish played " + notation + ". Enter your friend's next move on this board.");
           }
@@ -915,7 +943,7 @@
 
   function onSquareClick(square) {
     if (reviewModeActive) return;
-    if (gameOver || computerBusy || pendingPromotion || ((mode === "computer" || mode === "assistant") && game.turn() === engineColor) || (mode === "coach" && game.turn() === "b")) return;
+    if (gameOver || computerBusy || pendingPromotion || ((mode === "computer" || mode === "assistant" || mode === "live-analysis") && game.turn() === engineColor) || (mode === "coach" && game.turn() === "b")) return;
 
     const piece = game.get(square);
 
@@ -1017,10 +1045,10 @@
       return;
     }
 
-    if (((mode === "computer" || mode === "assistant") && game.turn() === engineColor) || (mode === "coach" && game.turn() === "b")) {
+    if (((mode === "computer" || mode === "assistant" || mode === "live-analysis") && game.turn() === engineColor) || (mode === "coach" && game.turn() === "b")) {
       computerBusy = true;
-      setStatus(mode === "assistant" ? "Stockfish is calculating a reply…" : mode === "computer" ? "Stockfish is calculating…" : `${COACHES[activeCoachKey].name} is thinking…`);
-      window.setTimeout(requestBotOrCoachMove, mode === "computer" || mode === "assistant" ? 10 : 350);
+      setStatus(mode === "assistant" ? "Stockfish is calculating a reply…" : mode === "live-analysis" ? `Stockfish ${liveAnalysisElo} Elo is calculating…` : mode === "computer" ? "Stockfish is calculating…" : `${COACHES[activeCoachKey].name} is thinking…`);
+      window.setTimeout(requestBotOrCoachMove, mode === "computer" || mode === "assistant" || mode === "live-analysis" ? 10 : 350);
     } else if (mode === "coach" && game.turn() === "w") {
       evaluatePlayerTurnForCoach();
     }
@@ -1029,11 +1057,15 @@
 
   function updatePlayerLabels() {
     const coach = COACHES[activeCoachKey];
-    const humanColor = (mode === "computer" || mode === "assistant") ? (engineColor === "w" ? "b" : "w") : "w";
+    const humanColor = (mode === "computer" || mode === "assistant" || mode === "live-analysis") ? (engineColor === "w" ? "b" : "w") : "w";
     if ($("player-name")) $("player-name").textContent = mode === "local" ? "White" : mode === "assistant" ? "You · enter friend moves" : "You";
-    if ($("player-sub")) $("player-sub").textContent = (mode === "computer" || mode === "assistant") ? (humanColor === "w" ? "White pieces" : "Black pieces") : "White pieces";
+    if ($("player-sub")) $("player-sub").textContent = (mode === "computer" || mode === "assistant" || mode === "live-analysis") ? (humanColor === "w" ? "White pieces" : "Black pieces") : "White pieces";
 
-    if (mode === "assistant") {
+    if (mode === "live-analysis") {
+      if ($("opponent-avatar")) $("opponent-avatar").textContent = "♞";
+      if ($("opponent-name")) $("opponent-name").textContent = `Stockfish · ${liveAnalysisElo} Elo`;
+      if ($("opponent-sub")) $("opponent-sub").textContent = "Live Analysis · varied engine play";
+    } else if (mode === "assistant") {
       if ($("opponent-avatar")) $("opponent-avatar").textContent = "♞";
       if ($("opponent-name")) $("opponent-name").textContent = "Stockfish 16 · Live Assistant";
       if ($("opponent-sub")) $("opponent-sub").textContent = (engineColor === "w" ? "White" : "Black") + " · suggests your replies";
@@ -1423,7 +1455,7 @@
     $("coach-retry-btn")?.classList.add("hidden");
     setStatus("Your turn. Make a move.");
     updateClocks();
-    flipped = (mode === "computer" || mode === "assistant") && engineColor === "w";
+    flipped = (mode === "computer" || mode === "assistant" || mode === "live-analysis") && engineColor === "w";
     updatePlayerLabels();
     updateCoachBanner(COACHES[activeCoachKey].intro);
     renderBoard();
@@ -1431,7 +1463,7 @@
 
     if (mode === "coach" && stockfishReady) {
       evaluatePlayerTurnForCoach();
-    } else if ((mode === "computer" || mode === "assistant") && engineColor === "w") {
+    } else if ((mode === "computer" || mode === "assistant" || mode === "live-analysis") && engineColor === "w") {
       computerBusy = true;
       setStatus("Stockfish is making the opening move…");
       window.setTimeout(requestBotOrCoachMove, 80);
@@ -1444,7 +1476,8 @@
       card.classList.toggle("selected", card.dataset.mode === mode)
     );
     $("coach-selector-box")?.classList.toggle("hidden", mode !== "coach");
-    $("engine-color-box")?.classList.toggle("hidden", mode !== "computer" && mode !== "assistant");
+    $("engine-color-box")?.classList.toggle("hidden", mode !== "computer" && mode !== "assistant" && mode !== "live-analysis");
+    $("live-analysis-rating-box")?.classList.toggle("hidden", mode !== "live-analysis");
     $("assistant-mode-help")?.classList.toggle("hidden", mode !== "assistant");
     $("online-controls")?.classList.toggle("hidden", mode !== "online");
 
@@ -1457,6 +1490,8 @@
       setStatus(`Stockfish 16 · Full strength · playing ${engineColor === "w" ? "White" : "Black"} · manages its clock.`);
     } else if (mode === "assistant") {
       setStatus("Live Assistant ready · enter your friend's moves; Stockfish will suggest replies.");
+    } else if (mode === "live-analysis") {
+      setStatus(`Live Analysis ready · Stockfish will play at an approximate ${liveAnalysisElo} Elo strength.`);
     } else {
       setStatus("Two players share this device.");
     }
@@ -1499,6 +1534,16 @@
   document.querySelectorAll(".coach-option").forEach((btn) =>
     btn.addEventListener("click", () => selectCoach(btn.dataset.coach))
   );
+  $("live-analysis-elo")?.addEventListener("change", (event) => {
+    const requested = Number(event.target.value);
+    if (!Number.isInteger(requested) || requested < 300 || requested > 1900 || requested % 100 !== 0) return;
+    liveAnalysisElo = requested;
+    if ($("live-analysis-elo-label")) $("live-analysis-elo-label").textContent = `${liveAnalysisElo} Elo`;
+    updatePlayerLabels();
+    if (mode === "live-analysis") {
+      setStatus(`Live Analysis strength set to approximately ${liveAnalysisElo} Elo. Start a new game to apply it cleanly.`);
+    }
+  });
   $("solid-play-toggle")?.addEventListener("change", (event) => {
     solidPlayMode = !!event.target.checked;
     if (mode === "coach") {
@@ -1515,7 +1560,7 @@
         choice.classList.toggle("selected", active);
         choice.setAttribute("aria-pressed", String(active));
       });
-      if (mode === "computer" || mode === "assistant") newGame();
+      if (mode === "computer" || mode === "assistant" || mode === "live-analysis") newGame();
     })
   );
 
@@ -1626,7 +1671,7 @@
     // Invalidate any queued engine callback and restore the previous playable position.
     engineGeneration++;
     computerBusy = false;
-    const pliesToUndo = mode === "assistant" && game.history().length >= 2 ? 2 : 1;
+    const pliesToUndo = (mode === "assistant" || mode === "live-analysis") && game.history().length >= 2 ? 2 : 1;
     game.undo();
     if (pliesToUndo === 2) game.undo();
     else if ((mode === "computer" || mode === "coach") && game.turn() === "b") game.undo();
@@ -1642,10 +1687,11 @@
     renderMoves();
     setStatus(mode === "assistant"
       ? "Move undone. Enter your friend's move again."
+      : mode === "live-analysis" ? "Move undone. Stockfish will replay its turn."
       : "Last move undone.");
 
     if (mode === "coach") evaluatePlayerTurnForCoach();
-    if (mode === "assistant" && game.turn() === engineColor) {
+    if ((mode === "assistant" || mode === "live-analysis") && game.turn() === engineColor) {
       computerBusy = true;
       setStatus("Position restored. Stockfish is thinking…");
       window.setTimeout(requestBotOrCoachMove, 80);
